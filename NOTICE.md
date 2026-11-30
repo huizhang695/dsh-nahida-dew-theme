@@ -10,7 +10,8 @@
 
 - `meme/nahida-*.png`：来自 **miHoYo / HoYoverse** 官方《原神》表情包，经 [asadahimeka/mys_stickers](https://github.com/asadahimeka/mys_stickers) 整理分发，本包只做改名与尺寸适配。版权归 miHoYo / HoYoverse。
 - `meme/hero-nahida.png`：上一条中「开心」的 4 倍放大版，用作欢迎页形象。
-- `Background/*.webp`：由本项目用 PIL 生成的抽象渐变，不含任何第三方图片。
+- `Background/*.webp`：由本项目用 PIL 生成的原创渐变景观，不含任何第三方图片；生成脚本 `Background/generate.py` 一并提供。
+- `icon.svg`、`assets/icon-180.png`：本项目绘制的原创图标。
 - 默认人格文本为本项目重写，不含官方文本。
 
 以上素材仅用于非商业同人界面美化，不是官方素材发布，也不代表官方立场。
