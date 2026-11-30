@@ -1,0 +1,1154 @@
+/**
+ * 客户端半自检：不装浏览器，用最小 DOM / react / fetch 桩把 bundle 跑一遍。
+ *
+ *   node test/client.smoke.mjs
+ *
+ * 覆盖：bundle 包装与导出、样式表注入与回收、body 作用域与还原、
+ *      GET 之后按 theme 打 data-nahida-skin、两个槽位注册（id / order）、
+ *      设置页编辑器真的跑起来之后的写入姿势（只发改动字段 + rev）与 409 冲突自动重载。
+ */
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+
+const CLIENT = new URL('../lib/client.js', import.meta.url)
+const PACKAGE_ID = 'dsh-nahida-dew-theme'
+
+let passed = 0
+const failures = []
+function ok(label, cond, extra) {
+  if (cond) {
+    passed += 1
+    console.log(`  ok   ${label}`)
+  } else {
+    failures.push(label)
+    console.log(`  FAIL ${label}${extra === undefined ? '' : ` → ${JSON.stringify(extra)}`}`)
+  }
+}
+const tick = () => new Promise((r) => setTimeout(r, 30))
+
+/**
+ * 极简 DOM 元素桩：够 createEditor / openPanel 那一小撮用法（属性、子节点、
+ * innerHTML 里扫出来的 data-role、事件监听、querySelector/closest）。
+ */
+function parseHtml(html) {
+  const out = []
+  const tagRe = /<(\w+)([^>]*)>/g
+  let tagMatch
+  while ((tagMatch = tagRe.exec(html)) !== null) {
+    const attrs = {}
+    const attrRe = /([\w-]+)="([^"]*)"/g
+    let attrMatch
+    while ((attrMatch = attrRe.exec(tagMatch[2])) !== null) attrs[attrMatch[1]] = attrMatch[2]
+    out.push({ tag: tagMatch[1], attrs })
+  }
+  return out
+}
+
+class El {
+  constructor(tag) {
+    this.tagName = tag
+    this.attrs = {}
+    this.children = []
+    this.listeners = {}
+    this.value = ''
+    this.checked = false
+    this._text = ''
+    this.parent = null
+    this._html = ''
+    // 贴图大小是写到 body.style 上的自定义属性；桩里记下来供断言。
+    this.style = {
+      _props: {},
+      setProperty(name, value) { this._props[name] = String(value) },
+      removeProperty(name) { delete this._props[name] },
+      getPropertyValue(name) { return this._props[name] ?? '' },
+    }
+  }
+  set textContent(v) {
+    this._text = String(v)
+    // 真 DOM 里 textContent="" 会清空子节点；这里对齐，
+    // 否则重复渲染（每次 paint）会在桩里越堆越多。
+    if (this._text === '') this.children = []
+  }
+  get textContent() { return this._text }
+  setAttribute(k, v) { this.attrs[k] = String(v) }
+  getAttribute(k) { return this.attrs[k] ?? null }
+  removeAttribute(k) { delete this.attrs[k] }
+  appendChild(child) { child.parent = this; this.children.push(child); return child }
+  append(...children) { for (const child of children) this.appendChild(child) }
+  remove() {
+    this.removed = true
+    if (this.parent !== null) this.parent.children = this.parent.children.filter((c) => c !== this)
+  }
+  addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn) }
+  removeEventListener(type, fn) { this.listeners[type] = (this.listeners[type] ?? []).filter((f) => f !== fn) }
+  dispatch(type, event = {}) {
+    for (const fn of this.listeners[type] ?? []) fn({ target: this, ...event })
+  }
+  closest(selector) {
+    const wantRole = selector.includes('button')
+    for (let node = this; node !== null; node = node.parent) {
+      if (wantRole && node.tagName === 'button' && node.attrs['data-role'] !== undefined) return node
+    }
+    return null
+  }
+  descendants() {
+    return this.children.flatMap((child) => [child, ...child.descendants()])
+  }
+  querySelector(selector) {
+    const roleMatch = /\[data-role="([^"]+)"\]/.exec(selector)
+    return this.descendants().find((node) => (
+      roleMatch !== null ? node.attrs['data-role'] === roleMatch[1] : node.tagName === selector
+    )) ?? null
+  }
+  querySelectorAll() { return [] }
+  focus() {}
+  set innerHTML(html) {
+    this._html = html
+    this.children = []
+    for (const { tag, attrs } of parseHtml(html)) {
+      const child = new El(tag)
+      Object.assign(child.attrs, attrs)
+      this.appendChild(child)
+    }
+  }
+  get innerHTML() { return this._html }
+}
+
+function makeDoc() {
+  const head = new El('head')
+  const body = new El('body')
+  body.dataset = {}
+  return {
+    baseURI: 'http://127.0.0.1:19387/',
+    visibilityState: 'visible',
+    head,
+    body,
+    createElement(tag) { return new El(tag) },
+    querySelectorAll: () => [],
+    addEventListener() {},
+    removeEventListener() {},
+  }
+}
+
+/**
+ * 载入 bundle 并返回 apply / inject / 被捕获的 spec。
+ * `response` 可以是固定的 {ok,value} 信封，也可以是 (call, index) => {status, payload}
+ * 的应答函数（返回 Promise 就能模拟慢响应）。
+ */
+async function bootstrap(response, options = {}) {
+  const calls = []
+  const refs = []
+  let spec = null
+  globalThis.window = {
+    __ModuleLoader__: {
+      load(s) {
+        spec = s
+      },
+    },
+    addEventListener() {},
+    removeEventListener() {},
+    confirm: () => true,
+  }
+  globalThis.document = makeDoc()
+  // 上传走 FileReader.readAsDataURL；桩只要把预定好的 data URL 递回去。
+  globalThis.FileReader = class {
+    readAsDataURL() {
+      this.result = options.dataUrl ?? 'data:image/png;base64,AAAA'
+      if (typeof this.onload === 'function') this.onload()
+    }
+  }
+  globalThis.fetch = async (url, init = {}) => {
+    const call = { url: String(url), method: init.method ?? 'GET', body: init.body }
+    calls.push(call)
+    const decided = typeof response === 'function'
+      ? await response(call, calls.length)
+      : { status: 200, payload: response }
+    const status = decided?.status ?? 200
+    const payload = decided?.payload ?? decided
+    return { ok: status >= 200 && status < 300, status, json: async () => payload }
+  }
+
+  const source = await readFile(CLIENT, 'utf8')
+
+  // 取证扫描用的是 setInterval；测试里把它换成手动可触发的桩，方便验证重试语义。
+  const intervals = []
+  if (options.captureIntervals === true) {
+    globalThis.setInterval = (fn) => {
+      intervals.push(fn)
+      return { unref() {} }
+    }
+    globalThis.clearInterval = () => {}
+  }
+  ;(0, eval)(source)
+
+  const react = {
+    createElement: (type, props, ...children) => ({ type, props, children }),
+    useRef: (v) => {
+      // 真实组件传 null，然后往 ref.current 里挂编辑器；这里给它一个真元素。
+      const ref = { current: v == null && options.autoHost === true ? new El('div') : v }
+      refs.push(ref)
+      return ref
+    },
+    useEffect: (fn) => {
+      const dispose = fn()
+      if (typeof dispose === 'function') (options.cleanups ??= []).push(dispose)
+    },
+    useState: (initial) => {
+      // 桩只要能把首帧渲染出来；setter 记下值，测的是「首帧长什么样」。
+      let value = initial
+      return [value, (next) => { value = typeof next === 'function' ? next(value) : next }]
+    },
+    useSyncExternalStore() {},
+  }
+  const exports_ = spec.factory((name) => {
+    if (name === 'react') return react
+    throw new Error(`unexpected require(${name})`)
+  })
+  return { spec, exports: exports_, calls, react, refs, intervals, doc: globalThis.document }
+}
+
+function makeCtx() {
+  const registered = []
+  const injected = []
+  const effects = []
+  const ctx = {
+    effect(fn, label) {
+      const dispose = fn()
+      effects.push({ label, dispose })
+    },
+    slots: {
+      inject(name, cb) {
+        injected.push(name)
+        cb()
+      },
+      register(registration, component) {
+        registered.push({ registration, component })
+      },
+    },
+  }
+  return { ctx, registered, injected, effects }
+}
+
+const RESPONSE = {
+  ok: true,
+  value: {
+    persona: '纳西妲的设定',
+    enabled: true,
+    theme: true,
+    defaultPersona: '默认纳西妲',
+    statePath: 'C:\\Users\\you\\.dsh\\nahida-theme.json',
+  },
+}
+
+console.log(`bundle = ${CLIENT.pathname}\n`)
+
+/** 背景清单信封：两张图，路径都必须是宿主半的字节路由。 */
+const BACKGROUNDS = {
+  ok: true,
+  value: {
+    error: null,
+    folder: 'Background',
+    items: [
+      { id: 'a.jpeg', name: 'a.jpeg', type: 'image/jpeg', bytes: 10, url: '/nahida/background/a.jpeg' },
+      { id: 'b.jpeg', name: 'b.jpeg', type: 'image/jpeg', bytes: 10, url: '/nahida/background/b.jpeg' },
+    ],
+  },
+}
+const isBackgrounds = (call) => call.url.includes('/nahida/backgrounds')
+
+// ── 1. 包装 + 导出
+const boot = await bootstrap(RESPONSE)
+ok('loader 用包名注册', boot.spec?.id === PACKAGE_ID, boot.spec?.id)
+ok('导出 apply / inject', typeof boot.exports.apply === 'function' && Array.isArray(boot.exports.inject), Object.keys(boot.exports))
+ok('inject = ["slots"]', boot.exports.inject.length === 1 && boot.exports.inject[0] === 'slots', boot.exports.inject)
+
+// ── 2. apply：样式表、body 作用域、两个槽位、主题属性
+const box = makeCtx()
+boot.exports.apply(box.ctx)
+await tick()
+
+ok(
+  '注册了 6 个 effect（样式 / 作用域 / 释放 loader 误标的样式 / 焦点同步 / 背景层 / 活页面取证）',
+  box.effects.length === 6 && box.effects[0].label.endsWith('stylesheet') && box.effects[3].label.endsWith('resync on focus') && box.effects[4].label.endsWith('background layer') && box.effects[5].label.endsWith('dom report'),
+  box.effects.map((e) => e.label),
+)
+const style = globalThis.document.head.children[0]
+ok('样式表进了 head', style?.tagName === 'style')
+ok('样式表带 data-plugin-css（防 loader 误删）', style?.attrs['data-plugin-css'] === PACKAGE_ID, style?.attrs)
+ok('CSS 含作用域属性与毛玻璃', /\[data-dsh-nahida\]/.test(style?.textContent ?? '') && /backdrop-filter/.test(style?.textContent ?? ''))
+
+// 回归保护：AppFrame 的 overlayLayer（[data-shell-overlay]，position:absolute;inset:0;z-index:20，
+// 永远存在）一旦被加上 backdrop-filter，整个窗口都会发糊 —— 曾经真的犯过这个错。
+const cssText = (style?.textContent ?? '').replace(/\/\*[\s\S]*?\*\//g, '')
+const blurTargets = [...cssText.matchAll(/([^{}]+)\{([^{}]*backdrop-filter[^{}]*)\}/g)]
+  .map((m) => m[1].trim())
+  .join(' | ')
+ok(
+  '毛玻璃不落在整帧 overlay 层本身上',
+  !/\[data-shell-overlay\](?!\s*>\s*\*)/.test(blurTargets) && !/\[data-slot="shell\.overlay"\]/.test(blurTargets),
+  blurTargets.slice(0, 160),
+)
+ok('毛玻璃落到浮层的直接子元素上', /\[data-shell-overlay\]\s*>\s*\*/.test(blurTargets), blurTargets.slice(0, 160))
+// 回归保护 2：右侧栏容器 [data-sidebar-right-panel]（.OUqwTW_panel）是
+// position:absolute;top:0;bottom:0;right:0 且自身无背景，收起时只把窗格设成
+// visibility:hidden（仍占布局）——给它加 backdrop-filter 会让右半边一直发雾，
+// 打开设置页出现、关掉也不散。只允许打在真正的窗格上。
+ok(
+  '毛玻璃不落在右侧栏容器 [data-sidebar-right-panel] 上',
+  !/\[data-sidebar-right-panel\]/.test(blurTargets),
+  blurTargets.slice(0, 200),
+)
+ok(
+  '毛玻璃落在真正的窗格 [data-dockkit-pane] / [data-dockkit-float] 上',
+  /\[data-dockkit-pane\]/.test(blurTargets) && /\[data-dockkit-float\]/.test(blurTargets),
+  blurTargets.slice(0, 200),
+)
+ok(
+  'html 画布有不透明兜底（桌面窗口是原生 acrylic）',
+  /html:has\(body\[data-dsh-nahida\]\[data-nahida-skin="on"\]\)/.test(cssText) && /background-color:#f8fcf0/.test(cssText),
+)
+// 回归保护 3：输入框卡片的毛玻璃必须画在静态伪元素上，不能画在卡片自己身上。
+// 卡片的发送键外面套着一个没开 portal 的 Tooltip，气泡是 position:fixed 且靠在
+// ResizeObserver 里反复「适应」视口换边；卡片一旦自己带 backdrop-filter，就成了
+// fixed 后代的包含块，气泡的视口定位被破坏 —— 鼠标停在发送键上（delayMs 500）时
+// 界面就会抖/闪。这条断言把那个坑钉住。
+const blurSelectors = [...cssText.matchAll(/([^{}]+)\{([^{}]*backdrop-filter[^{}]*)\}/g)]
+  .flatMap((m) => m[1].split(',').map((s) => s.trim()))
+const cardBlur = blurSelectors.filter((s) => s.includes('[data-composer-card]'))
+ok(
+  '卡片的毛玻璃只画在 ::before 上（卡片自己不能成为 fixed 后代的包含块）',
+  cardBlur.length > 0 && cardBlur.every((s) => /\[data-composer-card\]::before/.test(s)),
+  cardBlur,
+)
+const groupBlur = blurSelectors.filter((s) => /data-slot="sidebar|data-dockkit-pane|data-dockkit-float|role="dialog"|data-radix-popper|data-shell-overlay/.test(s))
+ok(
+  '毛玻璃组齐全，且已经不再挂诊断闸门（面板里的诊断开关取消了）',
+  groupBlur.length >= 7 && groupBlur.every((s) => !s.includes('data-colu-blur')),
+  groupBlur,
+)
+ok(
+  '贴图大小：CSS 变量 + 按 alt 认自己的贴图（不带主题开关，关了主题也该生效）',
+  /body\[data-dsh-nahida\]\{[^}]*--colu-sticker-size:128px/.test(cssText) &&
+    /body\[data-dsh-nahida\] img\[alt\^="纳西妲·"\]\{[^}]*max-width:var\(--colu-sticker-size\)[^}]*max-height:var\(--colu-sticker-size\)/.test(cssText),
+)
+// 管理器是单独一页：外层覆盖层封顶 + overflow:hidden，里面那层才滚动；
+// 卡片锁 min-width:0 / max-width:100% / overflow:hidden，长名字也撑不出格子。
+ok(
+  '表情包管理器不会让素材超出页面范围（外层封顶、内层滚动、卡片锁宽）',
+  /\.colu-overlay\{[^}]*max-height:[^}]*overflow:hidden/.test(cssText) &&
+    /\.colu-overlay--wide\{[^}]*width:min\(/.test(cssText) &&
+    /\.colu-manager-scroll\{[^}]*flex:1 1 auto[^}]*min-height:0[^}]*overflow-y:auto[^}]*overflow-x:hidden/.test(cssText) &&
+    /\.colu-sticker\{[^}]*min-width:0[^}]*max-width:100%[^}]*overflow:hidden/.test(cssText) &&
+    /\.colu-sticker img\{[^}]*max-width:100%/.test(cssText),
+)
+ok('body 打了 data-dsh-nahida', globalThis.document.body.attrs['data-dsh-nahida'] === '', globalThis.document.body.attrs)
+
+ok(
+  '三个槽位都 inject 了',
+  box.injected.join(',') === 'sidebar.footer.action,settings.section,conversation.hero.brand.mark',
+  box.injected,
+)
+const ids = box.registered.map((r) => r.registration.id)
+ok('前两个槽位的 id', ids.slice(0, 2).join(',') === 'nahida-persona,nahida-theme', ids)
+ok('槽位 order 20 / 30', box.registered[0].registration.order === 20 && box.registered[1].registration.order === 30)
+ok(
+  '槽位 name 依次是 sidebar.footer.action / settings.section / conversation.hero.brand.mark',
+  box.registered.map((r) => r.registration.name).join(',') === 'sidebar.footer.action,settings.section,conversation.hero.brand.mark',
+  box.registered.map((r) => r.registration),
+)
+ok(
+  '欢迎页槽位不带 id / order（契约里是单占位，官方示例只传 name）',
+  box.registered[2].registration.id === undefined && box.registered[2].registration.order === undefined,
+  box.registered[2].registration,
+)
+ok('组件是可调用的 React 组件', box.registered.every((r) => typeof r.component === 'function'))
+
+const get = boot.calls.find((c) => c.method === 'GET' && c.url.endsWith('/nahida/state'))
+ok('GET 打到 /nahida/state', get?.url === 'http://127.0.0.1:19387/nahida/state', get)
+ok('theme=true → data-nahida-skin="on"', globalThis.document.body.attrs['data-nahida-skin'] === 'on', globalThis.document.body.attrs)
+// 取证是旁路：开机就先报一份，并且不碰 rev / 状态
+const reportCall = boot.calls.find((c) => c.url.endsWith('/nahida/report'))
+const reportBody = reportCall ? JSON.parse(reportCall.body) : null
+ok(
+  '开机就上报一份活页面取证到 /nahida/report',
+  reportCall?.method === 'POST' && reportBody?.kind === 'nahida-dom-report',
+  reportCall,
+)
+ok('取证不带 rev（与状态写入口完全分开）', reportBody !== null && !('rev' in reportBody), reportBody && Object.keys(reportBody))
+
+// ── 3. 卸载：还原 body，移除样式
+for (const effect of box.effects.reverse()) if (typeof effect.dispose === 'function') effect.dispose()
+ok('卸载后移除 body 作用域', globalThis.document.body.attrs['data-dsh-nahida'] === undefined && globalThis.document.body.attrs['data-nahida-skin'] === undefined, globalThis.document.body.attrs)
+ok('卸载后移除样式表', style?.removed === true)
+
+// ── 4. theme=false 的宿主状态 → skin="off"
+const boot2 = await bootstrap({ ok: true, value: { ...RESPONSE.value, theme: false } })
+const box2 = makeCtx()
+boot2.exports.apply(box2.ctx)
+await tick()
+ok('theme=false → data-nahida-skin="off"', globalThis.document.body.attrs['data-nahida-skin'] === 'off', globalThis.document.body.attrs)
+
+// ── 5. 宿主信封失败时不能把插件拖垮
+const boot3 = await bootstrap(RESPONSE)
+globalThis.fetch = async () => ({ ok: false, status: 500, json: async () => ({ ok: false, error: { code: 'x', message: 'boom' } }) })
+const box3 = makeCtx()
+boot3.exports.apply(box3.ctx)
+await tick()
+ok('读不到宿主也照样装上（skin 退回本地默认 on）', globalThis.document.body.attrs['data-nahida-skin'] === 'on', globalThis.document.body.attrs)
+ok('槽位仍然注册了', box3.registered.length === 3)
+
+// ── 6. 编辑器真的跑起来：只发改动字段 + rev 契约 + 409 冲突后自动重新载入
+const REV7 = { ok: true, value: { ...RESPONSE.value, rev: 7, theme: true } }
+const STALE = {
+  ok: false,
+  error: { code: 'stale', message: '设定已在别处改动，已为你重新载入最新版本，请再操作一次' },
+}
+const slow = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+const bootE = await bootstrap(REV7, { autoHost: true })
+const boxE = makeCtx()
+bootE.exports.apply(boxE.ctx)
+await tick()
+boxE.registered.find((r) => r.registration.id === 'nahida-theme').component()
+const editor = bootE.refs[0].current.children[0]
+ok('设置页组件跑起来后挂出了编辑器', editor?.className === 'colu-editor', editor?.className)
+
+const themeBox = editor.querySelector('[data-role="theme"]')
+const noRepeatBox = editor.querySelector('[data-role="no-repeat"]')
+const proactiveBox = editor.querySelector('[data-role="proactive"]')
+const personaArea = editor.querySelector('[data-role="persona"]')
+const saveBtn = editor.querySelector('[data-role="save"]')
+const statusEl = editor.querySelector('[data-role="status"]')
+ok('编辑器有开关 / 文本域 / 保存按钮 / 状态位', Boolean(themeBox && personaArea && saveBtn && statusEl))
+ok(
+  '编辑器有“同一张最多连续 2 次”开关，默认开启',
+  noRepeatBox !== undefined && noRepeatBox.checked === true,
+  noRepeatBox?.checked,
+)
+ok(
+  '编辑器有“主动贴表情”开关，默认开启',
+  proactiveBox !== undefined && proactiveBox.checked === true,
+  proactiveBox?.checked,
+)
+ok(
+  '浮层面板正文有独立滚动，不会被 max-height 截断',
+  /\.colu-overlay-body\{[^}]*overflow-y:auto/.test(cssText),
+)
+ok('文本域先填上宿主的人格', personaArea.value === '纳西妲的设定', personaArea.value)
+
+const beforeToggle = bootE.calls.length
+themeBox.checked = false
+themeBox.dispatch('change')
+await tick()
+const togglePost = bootE.calls.slice(beforeToggle).find((c) => c.method === 'POST' && c.url.endsWith('/nahida/state'))
+const togglePatch = togglePost ? JSON.parse(togglePost.body) : null
+ok('开关改动立刻 POST', togglePost !== undefined, bootE.calls.slice(beforeToggle))
+ok('POST 带上了宿主给的 rev=7', togglePatch?.rev === 7, togglePatch)
+ok(
+  '开关只发自己那个字段（不再回写缓存快照）',
+  togglePatch?.theme === false && !('persona' in togglePatch) && !('enabled' in togglePatch),
+  togglePatch,
+)
+
+personaArea.value = '新的人格底稿'
+personaArea.dispatch('input')
+const beforeSave = bootE.calls.length
+editor.dispatch('click', { target: saveBtn })
+await tick()
+const savePost = bootE.calls.slice(beforeSave).find((c) => c.method === 'POST' && c.url.endsWith('/nahida/state'))
+const savePatch = savePost ? JSON.parse(savePost.body) : null
+ok(
+  '保存按钮只提交改过的 persona（并带 rev）',
+  savePatch?.persona === '新的人格底稿' && savePatch?.rev === 7 && !('theme' in savePatch) && !('enabled' in savePatch),
+  savePatch,
+)
+ok('保存成功后状态位给出反馈', /已保存/.test(statusEl.textContent), statusEl.textContent)
+
+let stateGetCount = 0
+const bootS = await bootstrap(async (call) => {
+  if (call.url.endsWith('/nahida/report')) return { status: 200, payload: { ok: true, value: { at: 'now' } } }
+  // 背景清单要立刻应答：它不能参与下面这个「第 2 个 GET 起变慢」的计数，
+  // 否则被拖慢的会变成 state GET，断言时状态位还没写上就被 absorb 清掉。
+  if (isBackgrounds(call)) return { status: 200, payload: BACKGROUNDS }
+  if (call.method === 'POST') return { status: 409, payload: STALE }
+  stateGetCount += 1
+  if (stateGetCount > 1) await slow(45)
+  return { status: 200, payload: REV7 }
+}, { autoHost: true })
+const boxS = makeCtx()
+bootS.exports.apply(boxS.ctx)
+await tick()
+boxS.registered.find((r) => r.registration.id === 'nahida-theme').component()
+const editorS = bootS.refs[0].current.children[0]
+const themeS = editorS.querySelector('[data-role="theme"]')
+const statusS = editorS.querySelector('[data-role="status"]')
+const getsBefore = bootS.calls.filter((c) => c.method === 'GET').length
+themeS.checked = false
+themeS.dispatch('change')
+await tick()
+ok('版本过期（409）时状态位显示宿主说明', /已在别处改动/.test(statusS.textContent), statusS.textContent)
+ok(
+  '冲突后自动重新载入（多发一次 GET）',
+  bootS.calls.filter((c) => c.method === 'GET').length === getsBefore + 1,
+  bootS.calls.map((c) => c.method),
+)
+await slow(60)
+ok('重新载入完成后按宿主的值把开关回正', themeS.checked === true, themeS.checked)
+
+// ── 6b. 表情包：清单预览 + 开关（图片必须走宿主半，不能是 file://）
+const STICKERS = {
+  ok: true,
+  value: {
+    version: 1,
+    maxPerTurn: 1,
+    enabled: true,
+    missing: [],
+    items: [
+      { id: 'happy', label: '纳西妲·开心', when: '事情成了', type: 'image/png', bytes: 10, url: '/nahida/sticker/happy' },
+      { id: 'curious', label: '纳西妲·好奇', when: '认真听你说', type: 'image/png', bytes: 10, url: '/nahida/sticker/wink' },
+    ],
+  },
+}
+const bootK = await bootstrap((call) => {
+  if (call.url.includes('/nahida/stickers')) return { status: 200, payload: STICKERS }
+  if (call.url.includes('/nahida/report')) return { status: 200, payload: { ok: true, value: { at: 'now' } } }
+  return { status: 200, payload: REV7 }
+}, { autoHost: true })
+const boxK = makeCtx()
+bootK.exports.apply(boxK.ctx)
+await tick()
+boxK.registered.find((r) => r.registration.id === 'nahida-theme').component()
+await tick()
+const editorK = bootK.refs[0].current.children[0]
+ok(
+  '编辑器拉了表情包清单',
+  bootK.calls.some((c) => c.method === 'GET' && c.url.includes('/nahida/stickers')),
+  bootK.calls.map((c) => c.url),
+)
+const entryK = editorK.querySelector('[data-role="open-stickers"]')
+const summaryK = editorK.querySelector('[data-role="sticker-summary"]')
+ok(
+  '编辑器里只剩一个入口：一句概况 + 「打开管理器」按钮，没有内嵌网格/滑杆',
+  entryK !== null && summaryK !== null &&
+    editorK.querySelector('[data-role="sticker-grid"]') === null &&
+    editorK.querySelector('[data-role="sticker-size"]') === null &&
+    editorK.querySelector('[data-role="blur"]') === null,
+  [entryK !== null, summaryK?.textContent],
+)
+ok('入口那句概况跟上清单', /2 张/.test(summaryK.textContent), summaryK.textContent)
+
+editorK.dispatch('click', { target: entryK })
+const overlayK = globalThis.document.body.descendants().find((el) => el.className === 'colu-overlay colu-overlay--wide')
+ok('点入口打开管理器页（挂在 body 上的覆盖层）', overlayK !== undefined && overlayK !== null, globalThis.document.body.descendants().map((el) => el.className))
+const managerK = overlayK.querySelector('[data-role="sticker-grid"]')
+const cardsK = managerK.descendants().filter((el) => el.className === 'colu-sticker')
+ok('管理器网格按清单渲染卡片（不重复堆）', cardsK.length === 2, cardsK.length)
+const editK = cardsK[0].descendants().find((el) => el.attrs['data-role'] === 'edit-sticker')
+const hideK = cardsK[0].descendants().find((el) => el.attrs['data-role'] === 'toggle-sticker')
+ok(
+  '管理器给已有表情提供编辑/隐藏入口',
+  editK !== undefined && hideK !== undefined && hideK.textContent === '隐藏',
+  [editK?.textContent, hideK?.textContent],
+)
+const managerRootK = overlayK.descendants().find((el) => el.className === 'colu-manager') ?? overlayK
+managerRootK.dispatch('click', { target: editK })
+const editingK = managerK.descendants().find((el) => String(el.className).includes('colu-sticker--editing'))
+ok(
+  '点编辑进入原地编辑（不依赖 window.prompt）',
+  editingK !== undefined &&
+    editingK.querySelector('[data-role="edit-label"]') !== null &&
+    editingK.querySelector('[data-role="save-edit"]') !== null,
+)
+const cancelK = editingK?.querySelector('[data-role="cancel-edit"]')
+if (cancelK !== undefined) managerRootK.dispatch('click', { target: cancelK })
+const imgK = cardsK[0].descendants().find((el) => el.tagName === 'img')
+ok(
+  '图片指向宿主半的字节路由，不是 file:// 本地路径',
+  typeof imgK?.src === 'string' && imgK.src.includes('/nahida/sticker/happy') && !imgK.src.startsWith('file:'),
+  imgK?.src,
+)
+// 关掉管理器：覆盖层必须真的从 body 上摘掉（不然会越开越多）。
+const closeK = overlayK.querySelector('[data-role="close"]') ?? overlayK.descendants().find((el) => el.tagName === 'button' && el.attrs['aria-label'] === '关闭')
+closeK.dispatch('click')
+ok(
+  '关掉后覆盖层从 body 上移除',
+  !globalThis.document.body.descendants().some((el) => el.className === 'colu-overlay colu-overlay--wide'),
+  globalThis.document.body.descendants().map((el) => el.className),
+)
+const stickersBoxK = editorK.querySelector('[data-role="stickers"]')
+ok('表情包开关默认按宿主值打开', stickersBoxK.checked === true, stickersBoxK.checked)
+const beforeK = bootK.calls.length
+stickersBoxK.checked = false
+stickersBoxK.dispatch('change')
+await tick()
+const kPost = bootK.calls.slice(beforeK).find((c) => c.method === 'POST' && c.url.endsWith('/nahida/state'))
+const kPatch = kPost ? JSON.parse(kPost.body) : null
+ok(
+  '关掉表情包只提交 stickers 字段',
+  kPatch?.stickers === false && kPatch?.rev === 7 && !('theme' in kPatch) && !('persona' in kPatch),
+  kPatch,
+)
+
+const bootK2 = await bootstrap({ ok: true, value: { ...REV7.value, stickers: false } }, { autoHost: true })
+const boxK2 = makeCtx()
+bootK2.exports.apply(boxK2.ctx)
+await tick()
+boxK2.registered.find((r) => r.registration.id === 'nahida-theme').component()
+const editorK2 = bootK2.refs[0].current.children[0]
+ok(
+  '宿主说关着时开关回显为关',
+  editorK2.querySelector('[data-role="stickers"]').checked === false,
+  editorK2.querySelector('[data-role="stickers"]').checked,
+)
+
+// ── 6c. 表情包管理器：一个入口 → 单独一页（大小滑杆 + 自添加 + 删除）
+const STICKERS_CUSTOM = {
+  ok: true,
+  value: {
+    ...STICKERS.value,
+    items: [
+      ...STICKERS.value.items,
+      { id: 'u1', label: '自定的', when: '测试用', custom: true, type: 'image/png', bytes: 10, url: '/nahida/sticker/u1' },
+    ],
+  },
+}
+const bootM = await bootstrap((call) => {
+  if (call.url.endsWith('/nahida/report')) return { status: 200, payload: { ok: true, value: { at: 'now' } } }
+  if (isBackgrounds(call)) return { status: 200, payload: BACKGROUNDS }
+  if (call.method === 'POST' && call.url.endsWith('/nahida/stickers/remove')) {
+    return { status: 200, payload: { ok: true, value: { state: { ...REV7.value, rev: 10 }, stickers: STICKERS.value } } }
+  }
+  if (call.method === 'POST' && call.url.endsWith('/nahida/stickers')) {
+    return { status: 200, payload: { ok: true, value: { state: { ...REV7.value, rev: 9 }, stickers: STICKERS_CUSTOM.value } } }
+  }
+  if (call.url.includes('/nahida/stickers')) return { status: 200, payload: STICKERS_CUSTOM }
+  if (call.method === 'POST') return { status: 200, payload: { ok: true, value: { ...REV7.value, rev: 8 } } }
+  return { status: 200, payload: REV7 }
+}, { autoHost: true })
+const boxM = makeCtx()
+bootM.exports.apply(boxM.ctx)
+await tick()
+boxM.registered.find((r) => r.registration.id === 'nahida-theme').component()
+await tick()
+const editorM = bootM.refs[0].current.children[0]
+
+ok(
+  '诊断开关已经从编辑器里取消（也不在管理器里）',
+  editorM.querySelector('[data-role="blur"]') === null &&
+    !editorM.descendants().some((el) => el.attrs['data-role'] === 'blur'),
+  editorM.descendants().map((el) => el.attrs['data-role']).filter(Boolean),
+)
+
+const entryM = editorM.querySelector('[data-role="open-stickers"]')
+editorM.dispatch('click', { target: entryM })
+const overlayM = globalThis.document.body.descendants().find((el) => el.className === 'colu-overlay colu-overlay--wide')
+ok('入口按钮打开管理器页', overlayM !== undefined && overlayM !== null, globalThis.document.body.descendants().map((el) => el.className))
+const managerRoot = overlayM.descendants().find((el) => el.className === 'colu-manager')
+
+const sizeRange = overlayM.querySelector('[data-role="sticker-size"]')
+const sizeLabel = overlayM.querySelector('[data-role="sticker-size-label"]')
+ok(
+  '大小滑杆按宿主值回显',
+  sizeRange?.value === '128' && sizeLabel?.textContent === '128px',
+  [sizeRange?.value, sizeLabel?.textContent],
+)
+sizeRange.value = '160'
+sizeRange.dispatch('input')
+ok(
+  '拖滑杆时先就地改 CSS 变量（还没落盘）',
+  globalThis.document.body.style.getPropertyValue('--colu-sticker-size') === '160px',
+  globalThis.document.body.style.getPropertyValue('--colu-sticker-size'),
+)
+const beforeSize = bootM.calls.length
+sizeRange.dispatch('change')
+await tick()
+const sizePost = bootM.calls.slice(beforeSize).find((c) => c.method === 'POST' && c.url.endsWith('/nahida/state'))
+const sizePatch = sizePost ? JSON.parse(sizePost.body) : null
+ok(
+  '松手才提交 stickerSize，且只发这一个字段',
+  sizePatch?.stickerSize === 160 && sizePatch?.rev === 7 && Object.keys(sizePatch).length === 2,
+  sizePatch,
+)
+
+const newFile = overlayM.querySelector('[data-role="new-file"]')
+const addButton = overlayM.querySelector('[data-role="add"]')
+const newLabel = overlayM.querySelector('[data-role="new-label"]')
+const newWhen = overlayM.querySelector('[data-role="new-when"]')
+ok('没选文件时「添加」是禁用的', addButton?.disabled === true, addButton?.disabled)
+newFile.files = [{ name: 'my.png', type: 'image/png' }]
+newFile.dispatch('change')
+ok('选了文件就能点「添加」', addButton?.disabled === false, addButton?.disabled)
+newLabel.value = '自定的'
+newWhen.value = '测试用'
+const beforeAdd = bootM.calls.length
+addButton.dispatch('click')
+await tick()
+await tick()
+await tick()
+const addPost = bootM.calls.slice(beforeAdd).find((c) => c.method === 'POST' && c.url.endsWith('/nahida/stickers'))
+const addBody = addPost ? JSON.parse(addPost.body) : null
+ok(
+  '上传走宿主半的 /nahida/stickers，带 rev / 名字 / 时机 / data URL',
+  addBody?.rev === 8 && /^data:image\/png;base64,/.test(addBody?.data ?? '') &&
+    addBody?.label === '自定的' && addBody?.when === '测试用' && addBody?.name === 'my.png',
+  addBody && { ...addBody, data: String(addBody.data).slice(0, 24) + '…' },
+)
+
+const gridM = overlayM.querySelector('[data-role="sticker-grid"]')
+const customCard = gridM.descendants().find((el) => el.className === 'colu-sticker' && el.descendants().some((d) => d.attrs['data-role'] === 'del-sticker'))
+const delBtn = customCard ? customCard.descendants().find((d) => d.attrs['data-role'] === 'del-sticker') : null
+ok(
+  '上传成功后网格里多出那张卡，且只有自添加的带删除按钮',
+  gridM.descendants().filter((el) => el.className === 'colu-sticker').length === 3 &&
+    delBtn !== null && delBtn !== undefined && delBtn.attrs['data-id'] === 'u1',
+  gridM.descendants().map((el) => [el.className, el.attrs['data-role']]),
+)
+const beforeDel = bootM.calls.length
+managerRoot.dispatch('click', { target: delBtn })
+await tick()
+const delPost = bootM.calls.slice(beforeDel).find((c) => c.method === 'POST' && c.url.endsWith('/nahida/stickers/remove'))
+const delBody = delPost ? JSON.parse(delPost.body) : null
+ok('删除走 /nahida/stickers/remove 并带上 id 与 rev', delBody?.id === 'u1' && delBody?.rev === 9, delBody)
+// 管理器里的改动要回流到编辑器那一行概况（两处共用同一份 state + watchers）。
+ok(
+  '管理器里删完，编辑器入口的概况也跟着变',
+  /2 张/.test(editorM.querySelector('[data-role="sticker-summary"]').textContent),
+  editorM.querySelector('[data-role="sticker-summary"]').textContent,
+)
+
+// ── 6d. 背景：清单来自 Background/，控制板管开关 / 选图 / 轮换 / 浓度
+// 这一块最容易出事的不是"图能不能显示"，而是"会不会碍着用"：
+// 图层必须是最底下一层且不吃鼠标，对话列要有一层自己的纸面，
+// 而且这层纸面不能是毛玻璃（输入框卡片在滚动容器里，会重新触发浮层闪烁）。
+const BG_STATE = { enabled: true, current: '', rotate: false, interval: 90, dim: 0.6 }
+const REVB = { ok: true, value: { ...REV7.value, background: BG_STATE } }
+const bootB = await bootstrap((call) => {
+  if (call.url.endsWith('/nahida/report')) return { status: 200, payload: { ok: true, value: { at: 'now' } } }
+  if (isBackgrounds(call)) return { status: 200, payload: BACKGROUNDS }
+  if (call.url.includes('/nahida/stickers')) return { status: 200, payload: STICKERS }
+  if (call.method === 'POST') {
+    const patch = JSON.parse(call.body)
+    // 宿主半的 POST /nahida/state 直接回一份新状态（不是嵌在 value.state 里）。
+    return {
+      status: 200,
+      payload: { ok: true, value: { ...REVB.value, rev: 8, background: { ...BG_STATE, ...(patch.background ?? null) } } },
+    }
+  }
+  return { status: 200, payload: REVB }
+}, { autoHost: true, captureIntervals: true })
+const boxB = makeCtx()
+bootB.exports.apply(boxB.ctx)
+await tick()
+
+const docB = bootB.doc
+const layerB = docB.body.descendants().find((el) => el.className === 'colu-bg')
+const imgsB = layerB === undefined ? [] : layerB.children.filter((el) => el.className === 'colu-bg-img')
+const activeImage = () => {
+  const img = imgsB.find((el) => el.attrs['data-active'] === '1')
+  return img === undefined ? '' : String(img.style.backgroundImage)
+}
+ok(
+  '背景层先铺好两层图 + 一层色纱（换图靠淡入淡出，不重建 DOM），并标了 aria-hidden',
+  imgsB.length === 2 && layerB.children.some((el) => el.className === 'colu-bg-veil') && layerB.attrs['aria-hidden'] === 'true',
+  layerB?.children.map((el) => el.className),
+)
+ok(
+  '图层是最底下一层、不吃鼠标（position:fixed / z-index:-1 / pointer-events:none 都写在 CSS 里）',
+  /\.colu-bg\{[^}]*position:fixed/.test(cssText) &&
+    /\.colu-bg\{[^}]*z-index:-1/.test(cssText) &&
+    /\.colu-bg\{[^}]*pointer-events:none/.test(cssText),
+)
+ok(
+  '整列对话区不再刷白：滚动容器身上没有底色 / 圆角那套"纸面"（照片才透得上来）',
+  !/\[data-colu-bg="on"\] \[data-conversation-scroll\]\{[^}]*background:/.test(cssText) &&
+    !/\[data-colu-bg="on"\] \[data-conversation-scroll\]\{[^}]*border-radius/.test(cssText),
+)
+ok(
+  '只对"对话本身"做处理：有图时气泡底色调厚 + 正文一圈淡光晕',
+  /\[data-colu-bg="on"\]\{[^}]*--dsw-specific-bubble:/.test(cssText) &&
+    /\[data-colu-bg="on"\] \[data-conversation-scroll\] :is\(p,li,/.test(cssText) &&
+    /text-shadow:/.test(cssText),
+)
+ok(
+  '这层处理没有用毛玻璃（滚动容器一旦成为 fixed 子元素的包含块，发送键的浮层会重新闪）',
+  !/\[data-conversation-scroll\][^{]*\{[^}]*backdrop-filter/.test(cssText),
+)
+ok(
+  '拉清单时带 reload=1（往 Background/ 丢新图后刷新就能看到）',
+  bootB.calls.some((c) => c.method === 'GET' && isBackgrounds(c) && c.url.includes('reload=1')),
+  bootB.calls.map((c) => c.url),
+)
+ok(
+  'body 上写着浓度变量与总开关（页面级，不受编辑器是否打开影响）',
+  docB.body.style.getPropertyValue('--colu-bg-dim') === '0.6' && docB.body.attrs['data-colu-bg'] === 'on',
+  [docB.body.style.getPropertyValue('--colu-bg-dim'), docB.body.attrs['data-colu-bg']],
+)
+
+boxB.registered.find((r) => r.registration.id === 'nahida-theme').component()
+await tick()
+const editorB = bootB.refs[0].current.children[0]
+const stripB = editorB.querySelector('[data-role="bg-strip"]')
+const thumbsB = stripB.descendants().filter((el) => el.className === 'colu-bg-thumb')
+ok('缩略图条按清单渲染（每张一个按钮）', thumbsB.length === 2, thumbsB.length)
+const thumbImgB = thumbsB[0]?.descendants().find((el) => el.tagName === 'img')
+ok(
+  '缩略图走宿主半的字节路由，不是 file:// 本地路径',
+  thumbImgB !== undefined && String(thumbImgB.src).includes('/nahida/background/a.jpeg') && !String(thumbImgB.src).startsWith('file:'),
+  thumbImgB?.src,
+)
+ok(
+  '缩略图里的文件名只占一行、放不下就省略号（完整名留在 title 上）',
+  /\.colu-bg-thumb span\{[^}]*white-space:nowrap/.test(cssText) &&
+    /\.colu-bg-thumb span\{[^}]*text-overflow:ellipsis/.test(cssText) &&
+    /\.colu-bg-thumb span\{[^}]*overflow:hidden/.test(cssText) &&
+    thumbsB[0].title === 'a.jpeg' && thumbsB[1].title === 'b.jpeg' &&
+    thumbsB.every((el) => el.querySelector !== undefined && el.descendants().some((n) => n.tagName === 'span' && n.textContent === el.title)),
+  [thumbsB.map((el) => el.title), /\.colu-bg-thumb span\{[^}]*\}/.exec(cssText)?.[0]],
+)
+ok(
+  'current 为空＝用清单第一张，那张是亮着的',
+  thumbsB[0].attrs['data-on'] === '1' && thumbsB[1].attrs['data-on'] === undefined,
+  thumbsB.map((el) => el.attrs['data-on']),
+)
+ok('概况行跟着清单', /2 张/.test(editorB.querySelector('[data-role="bg-summary"]').textContent), editorB.querySelector('[data-role="bg-summary"]').textContent)
+ok(
+  '当前那张真的铺在图层上',
+  activeImage().includes('/nahida/background/a.jpeg'),
+  activeImage(),
+)
+
+const bgModeImage = editorB.querySelector('[data-role="bg-mode-image"]')
+const bgModePlain = editorB.querySelector('[data-role="bg-mode-plain"]')
+ok(
+  '风格是二选一：进来时「背景图」亮着、「简约（无图）」没亮，root 上写着当前档',
+  bgModeImage.attrs['data-on'] === '1' && bgModePlain.attrs['data-on'] === undefined &&
+    editorB.attrs['data-bg-mode'] === 'image',
+  [bgModeImage.attrs['data-on'], bgModePlain.attrs['data-on'], editorB.attrs['data-bg-mode']],
+)
+const bgPostOf = (from) => bootB.calls.slice(from).find((c) => c.method === 'POST' && c.url.endsWith('/nahida/state'))
+const bgPatchOf = (from) => {
+  const call = bgPostOf(from)
+  return call === undefined ? null : JSON.parse(call.body)
+}
+
+const beforeBg = bootB.calls.length
+editorB.dispatch('click', { target: bgModePlain })
+await tick()
+const offPatch = bgPatchOf(beforeBg)
+ok(
+  '选「简约」只发 background.enabled 一个键（带 rev，不回写别的字段）',
+  offPatch?.rev === 7 && offPatch?.background?.enabled === false &&
+    Object.keys(offPatch.background).length === 1 && !('persona' in offPatch) && !('theme' in offPatch),
+  offPatch,
+)
+ok('简约档下整层直接 display:none，页面回到没加背景图之前那种样子', docB.body.attrs['data-colu-bg'] === 'off', docB.body.attrs['data-colu-bg'])
+ok(
+  '高亮与档位跟着切，跟图片有关的控件淡下去',
+  bgModePlain.attrs['data-on'] === '1' && bgModeImage.attrs['data-on'] === undefined &&
+    editorB.attrs['data-bg-mode'] === 'plain' && /\[data-bg-mode="plain"\] \.colu-bg-only/.test(cssText),
+  editorB.attrs['data-bg-mode'],
+)
+
+const beforeSameMode = bootB.calls.length
+editorB.dispatch('click', { target: bgModePlain })
+await tick()
+ok('同一档再点一次不重复写宿主（只是重画一遍）', bgPostOf(beforeSameMode) === undefined, bootB.calls.slice(beforeSameMode).map((c) => c.url))
+
+editorB.dispatch('click', { target: bgModeImage })
+await tick()
+ok(
+  '切回「背景图」又铺回原样（不用刷新页面）',
+  docB.body.attrs['data-colu-bg'] === 'on' && editorB.attrs['data-bg-mode'] === 'image' &&
+    activeImage().includes('/nahida/background/a.jpeg'),
+  [docB.body.attrs['data-colu-bg'], activeImage()],
+)
+
+const beforePick = bootB.calls.length
+editorB.dispatch('click', { target: thumbsB[1] })
+await tick()
+const pickPatch = bgPatchOf(beforePick)
+ok(
+  '点缩略图把 current 交给宿主（锚点由用户定，轮换不会推着它走）',
+  pickPatch?.background?.current === 'b.jpeg' && Object.keys(pickPatch.background).length === 1,
+  pickPatch,
+)
+ok(
+  '选中的那张亮起来，图层也换成它',
+  thumbsB[1].attrs['data-on'] === '1' && thumbsB[0].attrs['data-on'] === undefined &&
+    activeImage().includes('/nahida/background/b.jpeg'),
+  [thumbsB.map((el) => el.attrs['data-on']), activeImage()],
+)
+
+const beforeNext = bootB.calls.length
+editorB.dispatch('click', { target: editorB.querySelector('[data-role="bg-next"]') })
+await tick()
+ok(
+  '「下一张」只在页面里换图，不写宿主（下一张不等于改起点）',
+  bgPostOf(beforeNext) === undefined && activeImage().includes('/nahida/background/a.jpeg'),
+  activeImage(),
+)
+
+const bgRotateBox = editorB.querySelector('[data-role="bg-rotate"]')
+bgRotateBox.checked = true
+bgRotateBox.dispatch('change')
+await tick()
+ok(
+  '打开自动轮换后多出一个定时任务（间隔取宿主给的 90s）',
+  bootB.intervals.length === 2,
+  bootB.intervals.length,
+)
+bootB.intervals[1]()
+await tick()
+ok(
+  '轮换到下一张：图层与缩略图高亮一起走，宿主那边一个字节都没动',
+  activeImage().includes('/nahida/background/b.jpeg') && thumbsB[1].attrs['data-on'] === '1' &&
+    !bootB.calls.slice(beforeNext).some((c) => c.method === 'POST' && String(c.body).includes('"current"')),
+  activeImage(),
+)
+const beforeDim = bootB.calls.length
+const bgDimRange = editorB.querySelector('[data-role="bg-dim"]')
+bgDimRange.value = '0.35'
+bgDimRange.dispatch('input')
+ok(
+  '拖浓度滑杆时就地预览（只改 CSS 变量，还没落盘）',
+  docB.body.style.getPropertyValue('--colu-bg-dim') === '0.35' && bgPostOf(beforeDim) === undefined &&
+    editorB.querySelector('[data-role="bg-dim-label"]').textContent === '35%',
+  docB.body.style.getPropertyValue('--colu-bg-dim'),
+)
+bgDimRange.dispatch('change')
+await tick()
+const dimPatch = bgPatchOf(beforeDim)
+ok(
+  '松手才把浓度交给宿主',
+  dimPatch?.background?.dim === 0.35 && Object.keys(dimPatch.background).length === 1,
+  dimPatch,
+)
+
+// ── 7. 取证扫描的挑选逻辑：谁带 backdrop-filter、谁是大面积半透明
+// 背景：桌面外壳的页面在受限沙箱里截不了图，皮肤视觉问题只能靠页面自报，
+// 所以这条链路（扫描 → 上报）必须真的能跑，且不能把旁路接进状态写入。
+const bootR = await bootstrap(RESPONSE)
+const docR = bootR.doc
+globalThis.window.innerWidth = 1000
+globalThis.window.innerHeight = 800
+globalThis.window.getComputedStyle = (el) => el.__style ?? {
+  backdropFilter: 'none', backgroundColor: 'rgb(255,255,255)',
+  position: 'static', visibility: 'visible', zIndex: 'auto', opacity: '1',
+}
+El.prototype.getBoundingClientRect = function () {
+  return this.__rect ?? { left: 0, top: 0, width: 1000, height: 800 }
+}
+const plain = new El('div')
+plain.__style = { backdropFilter: 'none', backgroundColor: 'rgb(255,255,255)', position: 'static', visibility: 'visible', zIndex: 'auto', opacity: '1' }
+const blurry = new El('div')
+blurry.setAttribute('data-shell-overlay', '')
+blurry.__style = { backdropFilter: 'blur(16px) saturate(160%)', backgroundColor: 'rgba(0,0,0,0)', position: 'absolute', visibility: 'visible', zIndex: '20', opacity: '1' }
+blurry.__rect = { left: 0, top: 0, width: 1000, height: 800 }
+const milky = new El('div')
+milky.setAttribute('data-sidebar-right-panel', 'push')
+milky.__style = { backdropFilter: 'none', backgroundColor: 'rgba(255,255,255,0.42)', position: 'absolute', visibility: 'visible', zIndex: 'auto', opacity: '1' }
+milky.__rect = { left: 600, top: 0, width: 400, height: 800 }
+const small = new El('div')
+small.__style = { backdropFilter: 'none', backgroundColor: 'rgba(255,255,255,0.2)', position: 'static', visibility: 'visible', zIndex: 'auto', opacity: '1' }
+small.__rect = { left: 0, top: 0, width: 20, height: 20 }
+docR.body.append(blurry, milky, plain, small)
+
+const boxR = makeCtx()
+bootR.exports.apply(boxR.ctx)
+await tick()
+await tick()
+const reportCallR = bootR.calls.find((c) => c.url.endsWith('/nahida/report'))
+const reportR = reportCallR ? JSON.parse(reportCallR.body) : null
+const labels = (reportR?.entries ?? []).map((entry) => entry.el)
+ok('取证报出了带 backdrop-filter 的元素', reportR?.blurCount === 1 && labels.some((l) => l.includes('data-shell-overlay')), reportR?.entries)
+ok('取证报出了大面积半透明的元素', labels.some((l) => l.includes('data-sidebar-right-panel')), labels)
+ok('取证不报干净元素与小面积半透明', !labels.some((l) => l.includes('class=')) && (reportR?.entries ?? []).length === 2, labels)
+ok('取证带上视口尺寸供换算占比', reportR?.viewport?.[0] === 1000 && reportR?.viewport?.[1] === 800, reportR?.viewport)
+ok('取证按面积从大到小排', (reportR?.entries?.[0]?.share ?? 0) >= (reportR?.entries?.[1]?.share ?? 0), reportR?.entries?.map((e) => e.share))
+
+// ---- 8. 取证通道的自我修复：宿主半还是旧构建（404）时下一拍要重试 ----
+const stateOnly = { status: 200, payload: { ok: true, value: { persona: '底稿', enabled: true, theme: true, rev: 1 } } }
+const reportCalls = (boot) => boot.calls.filter((c) => c.url.endsWith('/nahida/report')).length
+
+const boot404 = await bootstrap((call) => (
+  call.url.endsWith('/nahida/report')
+    ? { status: 404, payload: { ok: false, error: { code: 'not-found', message: 'no route' } } }
+    : stateOnly
+), { captureIntervals: true })
+boot404.exports.apply(makeCtx().ctx)
+await tick()
+await tick()
+ok('宿主半没有 /nahida/report 时开机照样上报一次', reportCalls(boot404) === 1, boot404.calls.map((c) => c.url))
+ok('扫描器登记了一个定时任务', boot404.intervals.length === 1, boot404.intervals.length)
+boot404.intervals[0]()
+await tick()
+await tick()
+ok('上报被 404 拒收后下一拍重试（插件行重载后无需再刷新页面）', reportCalls(boot404) === 2, reportCalls(boot404))
+boot404.intervals[0]()
+await tick()
+await tick()
+ok('一直失败就一直重试，不会把通道卡死在第一次', reportCalls(boot404) === 3, reportCalls(boot404))
+
+const bootOk = await bootstrap((call) => (
+  call.url.endsWith('/nahida/report')
+    ? { status: 200, payload: { ok: true, value: { at: 'now' } } }
+    : stateOnly
+), { captureIntervals: true })
+bootOk.exports.apply(makeCtx().ctx)
+await tick()
+await tick()
+ok('上报成功后开机那份仍然只发一次', reportCalls(bootOk) === 1, reportCalls(bootOk))
+bootOk.intervals[0]()
+await tick()
+await tick()
+ok('内容没变就不重复上报（省掉没意义的流量）', reportCalls(bootOk) === 1, reportCalls(bootOk))
+
+// ── 9. 对话界面微调：新会话欢迎页形象 + 输入框占位提示
+const braceDelta = (cssText.match(/\{/g) ?? []).length - (cssText.match(/\}/g) ?? []).length
+ok('样式表大括号收支平衡', braceDelta === 0, braceDelta)
+ok('样式表里没有插值残留（模板串已经求值过）', !cssText.includes('${'))
+ok(
+  '欢迎页有我们的形象（圆形头像）与艺术字欢迎语',
+  /\.colu-hero-mark\{/.test(cssText) && /\.colu-hero-title-text\{/.test(cssText),
+)
+ok(
+  '有我们的形象时藏掉内置那句「探索未至之境」（两种构建的落点都覆盖）',
+  /\[class\*="_headline"\]:has\(\.colu-hero\) \[class\*="_headlineText"\],/.test(cssText) &&
+    /\[class\*="_headline"\]:has\(\.colu-hero\) \[class\*="_titleGroup"\] > span:not\(\[class\]\)\{display:none\}/.test(cssText),
+  'CSS 里给内置文案的隐藏规则',
+)
+ok('把欢迎那行收成单列（否则形象会被塞进 34px 那格）', /\[class\*="_headline"\]:has\(\.colu-hero\)\{grid-template-columns:auto\}/.test(cssText))
+ok(
+  '官方「预览版」徽标一起收掉，这一行只留头像 + 艺术字',
+  /\[class\*="_headline"\]:has\(\.colu-hero\) \[class\*="_previewBadge"\]\{display:none\}/.test(cssText),
+)
+ok(
+  '艺术字 = 思源宋体打头 + 渐变裁字 + 细描边',
+  /font-family:"Noto Serif SC","Source Han Serif SC"/.test(cssText) &&
+    /-webkit-background-clip:text/.test(cssText) &&
+    /-webkit-text-stroke:0\.4px/.test(cssText),
+)
+ok(
+  '艺术字的字栈收在 serif，不是粗黑体的游戏 Logo 感',
+  /\.colu-hero-title\{[^}]*font-family:"Noto Serif SC","Source Han Serif SC","STSong","华文宋体","SimSun",serif;/.test(cssText) &&
+    /\.colu-hero-title\{[^}]*font-weight:400/.test(cssText) &&
+    /\.colu-hero-title\{[^}]*letter-spacing:2px/.test(cssText),
+)
+ok(
+  '头像是一整张贴纸：不画边框/底盘/圆角/遮罩，直接用素材自己的 alpha',
+  /\.colu-hero-mark\{[^}]*height:72px/.test(cssText) &&
+    /\.colu-hero-mark\{[^}]*object-fit:contain/.test(cssText) &&
+    !/\.colu-hero-mark\{[^}]*border:/.test(cssText) &&
+    !/\.colu-hero-mark\{[^}]*border-radius:/.test(cssText) &&
+    !/\.colu-hero-mark\{[^}]*box-shadow:/.test(cssText) &&
+    !/\.colu-hero-mark\{[^}]*background:/.test(cssText) &&
+    !/\.colu-hero-mark\{[^}]*mask-image/.test(cssText),
+)
+ok(
+  '艺术字是深绿 → 金穗渐变，不再落到刺眼的纯白尾',
+  /background:linear-gradient\(168deg,#1c3a22 0%,#2f5a33 34%,#6b7a3a 68%,#c9a94e 100%\)/.test(cssText) &&
+    /-webkit-text-stroke:0\.4px rgba\(44,92,40,\.55\)/.test(cssText),
+)
+ok(
+  '渐变裁字不被支持时有纯色兜底',
+  /@supports not \(background-clip:text\)/.test(cssText),
+)
+ok(
+  '深色主题的欢迎语不会把渐变画成整块浅色方块',
+  (() => {
+    const m = /body\[data-dsh-nahida\]\[data-nahida-skin="on"\]\[data-ds-dark-theme\] \.colu-hero-title-text\{([^}]*)\}/.exec(cssText)
+    if (m === null) return false
+    const block = m[1]
+    return block.includes('background-image:linear-gradient(168deg,#f2f9e6') &&
+      block.includes('-webkit-background-clip:text') &&
+      block.includes('background-clip:text') &&
+      block.includes('-webkit-text-fill-color:transparent') &&
+      !/background:linear-gradient/.test(block)
+  })(),
+  '深色覆盖规则',
+)
+ok(
+  '音符自己轻轻晃，且给 prefers-reduced-motion 让路',
+  /@keyframes colu-note-float/.test(cssText) && /prefers-reduced-motion: reduce/.test(cssText) && /\.colu-hero-note\{animation:none\}/.test(cssText),
+)
+ok(
+  '占位提示：原字染透明 + 自己的 ::after 写纳西妲的招呼语，并且钉回容器左上角（否则会被透明原字顶到右边）',
+  /\[data-composer-placeholder\]\{color:transparent\}/.test(cssText) &&
+    cssText.includes('content:"今天想一起弄清楚什么？♪"') &&
+    /\+ \[data-composer-placeholder\]::after\{[\s\S]*?position:absolute;[\s\S]*?left:0;[\s\S]*?text-align:left;/.test(cssText),
+  'CSS 里的占位提示规则',
+)
+ok(
+  '占位提示明写无衬线字栈，中文不会掉成宋体',
+  /\+ \[data-composer-placeholder\]::after\{[\s\S]*?"微软雅黑","PingFang SC"[\s\S]*?sans-serif;/.test(cssText),
+)
+ok(
+  '占位提示只在「默认/欢迎页默认」生效，靠兄弟节点的 data-placeholder 前缀做闸门',
+  /\[data-composer-input\]\[data-placeholder\^="发消息或创建任务"\] \+ \[data-composer-placeholder\]/.test(cssText) &&
+    /\[data-composer-input\]\[data-placeholder\^="描述你想要构建的内容"\] \+ \[data-composer-placeholder\]/.test(cssText) &&
+    cssText.includes('+ [data-composer-placeholder]{color:transparent}') &&
+    !cssText.includes('[data-dsh-nahida] [data-composer-placeholder]{color:transparent}'),
+  '闸门规则：有闸门的写法在、无闸门的写法不在',
+)
+ok(
+  '状态类提示（会话不可用/父会话离线/排队插话/计划/选择工作区）没有被写进规则里',
+  !/会话不可用|父会话已离线|插话发送|选择一个工作区开始/.test(cssText),
+)
+ok(
+  '欢迎页那一行是纯装饰：点不响（pointer-events:none，行与容器两层都写了）、文字选不中（user-select:none）、图拖不动（-webkit-user-drag:none）',
+  /\[class\*="_headline"\]:has\(\.colu-hero\)\{[^}]*pointer-events:none[^}]*user-select:none/.test(cssText) &&
+    /\.colu-hero\{[^}]*pointer-events:none/.test(cssText) &&
+    /\.colu-hero\{[^}]*user-select:none/.test(cssText) &&
+    /\.colu-hero\{[^}]*cursor:default/.test(cssText) &&
+    /\.colu-hero-mark\{[^}]*user-drag:none/.test(cssText),
+)
+
+const heroBoot = await bootstrap(RESPONSE)
+const heroBox = makeCtx()
+heroBoot.exports.apply(heroBox.ctx)
+await tick()
+const heroReg = heroBox.registered.find((r) => r.registration.name === 'conversation.hero.brand.mark')
+const heroEl = heroReg.component()
+const heroImg = heroEl.children.find((child) => child && child.type === 'img')
+ok(
+  '欢迎页组件渲染出形象，src 指向宿主半的 /nahida/hero（不是 file://）',
+  heroEl.props.className === 'colu-hero' && heroImg !== undefined && /\/nahida\/hero$/.test(heroImg.props.src) && !/^file:/.test(heroImg.props.src),
+  heroImg?.props,
+)
+const heroTitle = heroEl.children.find((child) => child && child.props?.className === 'colu-hero-title')
+ok(
+  '形象带 draggable=false（配合 CSS 的 user-drag，浏览器里拖不出影子）',
+  heroImg?.props?.draggable === false,
+  heroImg?.props,
+)
+ok(
+  '宿主没给欢迎语时用兜底那句，整句留在同一个文字 span 里',
+  heroTitle.children.filter(Boolean).length === 1 &&
+    heroTitle.children[0].props.className === 'colu-hero-title-text' &&
+    heroTitle.children[0].children[0] === '有什么想一起弄清楚的吗？',
+  heroTitle.children.map((c) => (c ? c.children?.[0] : null)),
+)
+
+const heroOff = await bootstrap({
+  ok: true,
+  value: { ...RESPONSE.value, hero: { image: 'meme/没有这张.jpg', title: '纳西妲在呢', ready: false, url: null } },
+})
+const heroOffBox = makeCtx()
+heroOff.exports.apply(heroOffBox.ctx)
+await tick()
+const heroOffEl = heroOffBox.registered.find((r) => r.registration.name === 'conversation.hero.brand.mark').component()
+const heroOffTitle = heroOffEl.children.find((child) => child && child.props?.className === 'colu-hero-title')
+ok(
+  '宿主说形象读不出来时只渲染欢迎语，不挂一张坏图',
+  heroOffEl.children.every((child) => child === null || child.type !== 'img') &&
+    heroOffTitle.children[0].children[0] === '纳西妲在呢' &&
+    !heroOffTitle.children.some((child) => child && child.props?.className === 'colu-hero-note'),
+  heroOffEl.children.map((c) => c && c.type),
+)
+
+console.log(`\n${failures.length === 0 ? 'PASS' : 'FAIL'}  ${passed}/${passed + failures.length}`)
+if (failures.length > 0) {
+  console.log(`失败项：${failures.join(' | ')}`)
+  process.exitCode = 1
+}
+assert.equal(failures.length, 0)

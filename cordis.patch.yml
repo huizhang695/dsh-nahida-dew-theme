@@ -1,0 +1,6 @@
+# 纳西妲 · 草绿晨露主题 bundle patch：把本包插入 profile 的插件树。
+# 本地安装：plugin_manager install_bundle，target 指向本包目录。
+# 也可以：dsh plugin add dsh-nahida-dew-theme
+- insert:
+    - id: ui-nahida-dew-theme
+      name: dsh-nahida-dew-theme

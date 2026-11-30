@@ -1,0 +1,74 @@
+# dsh-nahida-dew-theme
+
+纳西妲 · 草绿晨露主题：草绿 + 米白 + 金的毛玻璃界面、侧边栏可编辑的纳西妲人格、55 张表情包与可切换背景。
+
+派生自 [dsh-columbina-theme](https://github.com/Columbina-sn/dsh-columbina-theme)（MIT），保留其架构，替换了配色、人格底稿、表情包与背景。
+
+## 安装
+
+从 GitHub：
+
+```
+dsh plugin add "github:huizhang695/dsh-nahida-dew-theme#main"
+```
+
+从 npm：
+
+```
+dsh plugin add dsh-nahida-dew-theme
+```
+
+或指定 profile：
+
+```
+dsh plugin --profile desktop add dsh-nahida-dew-theme
+```
+
+本地开发时也可以直接装目录：`plugin_manager install_bundle`，target 指向本包目录。
+
+要求 DSH `^0.2.3-alpha.2`（见 `package.json` 的 `engines.dsh`）。
+
+## 它做什么
+
+- 覆写 `--dsw-alias-*` 一套 token（浅色 / 深色两套），把界面换成草绿 + 米白 + 金的毛玻璃质感。
+- 给 `body` 打作用域属性，样式表移除后界面完全还原，不改任何宿主文件。
+- 在侧边栏与设置页挂一个「纳西妲」入口：可编辑人格设定、开关主题 / 表情包 / 背景，Ctrl+Enter 直接保存人格。
+- 把新会话欢迎页的形象与欢迎语换成纳西妲。
+- 55 张表情包（纳西妲 6 张 + 其他角色 49 张），管理器里可筛选、改名、隐藏、自己上传。
+- 背景图放在插件目录 `Background/` 里，设置页缩略图条可切换；自动轮换只在页面内进行，不改写设定。
+
+## 目录
+
+```
+lib/index.js        宿主半：状态文件、fenced 路由、人格与表情包清单
+lib/client.js       客户端半：样式表注入、槽位组件
+stickers.json       表情包清单（标签 / 触发时机 / 素材路径）
+meme/               表情素材
+Background/         背景图（启动时实时扫描；含 generate.py 可重绘原创背景）
+locale/             中英文标题与描述（插件市场展示用）
+icon.svg            原创图标
+test/               contrast（对比度）/ host / client 三份自检
+cordis.patch.yml    bundle patch
+```
+
+## 注意
+
+本包与前身 `dsh-nahida-theme` 使用相同的内部标识（`/nahida` 路由、`nahida:persona` 人格段、`$DSH_HOME/nahida-theme.json` 状态文件）。**不要同时装两个**，否则人格段会重复注册、路由冲突；装了本包就卸掉旧的。
+
+## 测试
+
+```
+node test/contrast.mjs       颜色对比度（WCAG，浅深两套 token）
+node test/host.smoke.mjs     宿主半：路由、乐观并发、落盘、图片字节
+node test/client.smoke.mjs   客户端半：样式表、槽位、编辑器、背景层
+```
+
+或直接 `node --run test`（package.json 里的 test 脚本按顺序跑三份）。
+
+## 状态文件
+
+用户设定写在 `$DSH_HOME/nahida-theme.json`。
+
+## 许可
+
+代码 MIT；素材版权见 `NOTICE.md`。与米哈游、HoYoverse、DeepSeek 均无隶属关系。

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Nahida theme: dew",
+    "description": "Grass-green dawn palette with glass panels, an editable Nahida persona, a 55-image sticker pack and switchable backgrounds. Open the \"Nahida\" panel in the sidebar footer to edit the persona or toggle the theme and backgrounds. The persona is added to every model request (it costs context); settings are stored in $DSH_HOME/nahida-theme.json."
+  }
+}

@@ -1,0 +1,392 @@
+{
+  "version": 1,
+  "dir": "meme",
+  "maxPerTurn": 2,
+  "items": [
+    {
+      "id": "happy",
+      "label": "纳西妲·开心",
+      "file": "meme/nahida-happy.png",
+      "when": "事情顺利、想替你高兴一下",
+      "note": "眯眼笑，脸颊泛红"
+    },
+    {
+      "id": "thinking",
+      "label": "纳西妲·沉思",
+      "file": "meme/nahida-thinking.png",
+      "when": "用户在权衡、需要认真想",
+      "note": "托着下巴沉思"
+    },
+    {
+      "id": "curious",
+      "label": "纳西妲·好奇",
+      "file": "meme/nahida-curious.png",
+      "when": "遇到新东西、想追问一句",
+      "note": "歪头好奇"
+    },
+    {
+      "id": "thumbsup",
+      "label": "纳西妲·赞",
+      "file": "meme/nahida-thumbsup.png",
+      "when": "认可结果、夸用户",
+      "note": "竖起大拇指"
+    },
+    {
+      "id": "excited",
+      "label": "纳西妲·兴奋",
+      "file": "meme/nahida-excited.png",
+      "when": "好消息、要开始尝试新东西",
+      "note": "眼睛发亮"
+    },
+    {
+      "id": "nap",
+      "label": "纳西妲·午休",
+      "file": "meme/nahida-nap.png",
+      "when": "用户累了、该歇一会儿",
+      "note": "闭眼小憩"
+    },
+    {
+      "id": "guest01",
+      "label": "枫原万叶·开心",
+      "file": "meme/g01.png",
+      "when": "高兴、事情顺利",
+      "note": ""
+    },
+    {
+      "id": "guest02",
+      "label": "九条裟罗·开心",
+      "file": "meme/g02.png",
+      "when": "高兴、事情顺利",
+      "note": ""
+    },
+    {
+      "id": "guest03",
+      "label": "五郎·开心",
+      "file": "meme/g03.png",
+      "when": "高兴、事情顺利",
+      "note": ""
+    },
+    {
+      "id": "guest04",
+      "label": "北斗·大笑",
+      "file": "meme/g04.png",
+      "when": "很开心",
+      "note": ""
+    },
+    {
+      "id": "guest05",
+      "label": "荒泷一斗·大笑",
+      "file": "meme/g05.png",
+      "when": "很开心",
+      "note": ""
+    },
+    {
+      "id": "guest06",
+      "label": "阿贝多·坏笑",
+      "file": "meme/g06.png",
+      "when": "轻松愉快",
+      "note": ""
+    },
+    {
+      "id": "guest07",
+      "label": "八重神子·嗤笑",
+      "file": "meme/g07.png",
+      "when": "轻松愉快",
+      "note": ""
+    },
+    {
+      "id": "guest08",
+      "label": "多莉·坏笑",
+      "file": "meme/g08.png",
+      "when": "轻松愉快",
+      "note": ""
+    },
+    {
+      "id": "guest09",
+      "label": "锅巴·笑口常开",
+      "file": "meme/g09.png",
+      "when": "轻松愉快",
+      "note": ""
+    },
+    {
+      "id": "guest10",
+      "label": "胡桃·坏笑",
+      "file": "meme/g10.png",
+      "when": "轻松愉快",
+      "note": ""
+    },
+    {
+      "id": "guest11",
+      "label": "雷电将军·轻笑",
+      "file": "meme/g11.png",
+      "when": "轻松愉快",
+      "note": ""
+    },
+    {
+      "id": "guest12",
+      "label": "雷泽·憨笑",
+      "file": "meme/g12.png",
+      "when": "轻松愉快",
+      "note": ""
+    },
+    {
+      "id": "guest13",
+      "label": "派蒙·微笑",
+      "file": "meme/g13.png",
+      "when": "轻松愉快",
+      "note": ""
+    },
+    {
+      "id": "guest14",
+      "label": "琴·苦笑",
+      "file": "meme/g14.png",
+      "when": "轻松愉快",
+      "note": ""
+    },
+    {
+      "id": "guest15",
+      "label": "赛诺·不好笑吗",
+      "file": "meme/g15.png",
+      "when": "轻松愉快",
+      "note": ""
+    },
+    {
+      "id": "guest16",
+      "label": "神里绫华·偷笑",
+      "file": "meme/g16.png",
+      "when": "轻松愉快",
+      "note": ""
+    },
+    {
+      "id": "guest17",
+      "label": "夜兰·冷笑",
+      "file": "meme/g17.png",
+      "when": "轻松愉快",
+      "note": ""
+    },
+    {
+      "id": "guest18",
+      "label": "云堇·偷笑",
+      "file": "meme/g18.png",
+      "when": "轻松愉快",
+      "note": ""
+    },
+    {
+      "id": "guest19",
+      "label": "可莉·好耶",
+      "file": "meme/g19.png",
+      "when": "庆祝、成功",
+      "note": ""
+    },
+    {
+      "id": "guest20",
+      "label": "刻晴·点赞",
+      "file": "meme/g20.png",
+      "when": "认可、夸人",
+      "note": ""
+    },
+    {
+      "id": "guest21",
+      "label": "神里绫人·点赞",
+      "file": "meme/g21.png",
+      "when": "认可、夸人",
+      "note": ""
+    },
+    {
+      "id": "guest22",
+      "label": "诺艾尔·超赞",
+      "file": "meme/g22.png",
+      "when": "强烈认可",
+      "note": ""
+    },
+    {
+      "id": "guest23",
+      "label": "托马·超赞",
+      "file": "meme/g23.png",
+      "when": "强烈认可",
+      "note": ""
+    },
+    {
+      "id": "guest24",
+      "label": "吉法师·加油",
+      "file": "meme/g24.png",
+      "when": "打气",
+      "note": ""
+    },
+    {
+      "id": "guest25",
+      "label": "砂糖·加油",
+      "file": "meme/g25.png",
+      "when": "打气",
+      "note": ""
+    },
+    {
+      "id": "guest26",
+      "label": "温迪·期待",
+      "file": "meme/g26.png",
+      "when": "期待某事",
+      "note": ""
+    },
+    {
+      "id": "guest27",
+      "label": "香菱·星星眼",
+      "file": "meme/g27.png",
+      "when": "兴奋、向往",
+      "note": ""
+    },
+    {
+      "id": "guest28",
+      "label": "申鹤·疑惑",
+      "file": "meme/g28.png",
+      "when": "疑惑",
+      "note": ""
+    },
+    {
+      "id": "guest29",
+      "label": "烟绯·疑惑",
+      "file": "meme/g29.png",
+      "when": "疑惑",
+      "note": ""
+    },
+    {
+      "id": "guest30",
+      "label": "魈·疑问",
+      "file": "meme/g30.png",
+      "when": "有疑问",
+      "note": ""
+    },
+    {
+      "id": "guest31",
+      "label": "珐露珊·思考",
+      "file": "meme/g31.png",
+      "when": "认真想",
+      "note": ""
+    },
+    {
+      "id": "guest32",
+      "label": "式大将·思考",
+      "file": "meme/g32.png",
+      "when": "认真想",
+      "note": ""
+    },
+    {
+      "id": "guest33",
+      "label": "钟离·思考",
+      "file": "meme/g33.png",
+      "when": "认真想",
+      "note": ""
+    },
+    {
+      "id": "guest34",
+      "label": "原神·吃惊",
+      "file": "meme/g34.png",
+      "when": "意外",
+      "note": ""
+    },
+    {
+      "id": "guest35",
+      "label": "达达利亚·吃惊",
+      "file": "meme/g35.png",
+      "when": "意外",
+      "note": ""
+    },
+    {
+      "id": "guest36",
+      "label": "芭芭拉·害羞",
+      "file": "meme/g36.png",
+      "when": "有点不好意思",
+      "note": ""
+    },
+    {
+      "id": "guest37",
+      "label": "宵宫·得意",
+      "file": "meme/g37.png",
+      "when": "小得意",
+      "note": ""
+    },
+    {
+      "id": "guest38",
+      "label": "鹿野院平藏·叹气",
+      "file": "meme/g38.png",
+      "when": "无奈",
+      "note": ""
+    },
+    {
+      "id": "guest39",
+      "label": "米卡·叹气",
+      "file": "meme/g39.png",
+      "when": "无奈",
+      "note": ""
+    },
+    {
+      "id": "guest40",
+      "label": "原神·大哭",
+      "file": "meme/g40.png",
+      "when": "难过",
+      "note": ""
+    },
+    {
+      "id": "guest41",
+      "label": "莱依拉·穷哭",
+      "file": "meme/g41.png",
+      "when": "难过",
+      "note": ""
+    },
+    {
+      "id": "guest42",
+      "label": "蕈兽·哭哭",
+      "file": "meme/g42.png",
+      "when": "难过",
+      "note": ""
+    },
+    {
+      "id": "guest43",
+      "label": "早柚·生气",
+      "file": "meme/g43.png",
+      "when": "生气",
+      "note": ""
+    },
+    {
+      "id": "guest44",
+      "label": "迪奥娜·超凶",
+      "file": "meme/g44.png",
+      "when": "装作凶",
+      "note": ""
+    },
+    {
+      "id": "guest45",
+      "label": "瑶瑶·馋",
+      "file": "meme/g45.png",
+      "when": "馋了",
+      "note": ""
+    },
+    {
+      "id": "guest46",
+      "label": "丽莎·悠闲",
+      "file": "meme/g46.png",
+      "when": "放松",
+      "note": ""
+    },
+    {
+      "id": "guest47",
+      "label": "珊瑚宫心海·悠闲",
+      "file": "meme/g47.png",
+      "when": "放松",
+      "note": ""
+    },
+    {
+      "id": "guest48",
+      "label": "流浪者·打招呼",
+      "file": "meme/g48.png",
+      "when": "开场问候",
+      "note": ""
+    },
+    {
+      "id": "guest49",
+      "label": "莫娜·比心",
+      "file": "meme/g49.png",
+      "when": "友好",
+      "note": ""
+    }
+  ]
+}

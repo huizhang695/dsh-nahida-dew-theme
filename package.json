@@ -1,0 +1,55 @@
+{
+  "name": "dsh-nahida-dew-theme",
+  "version": "0.1.0",
+  "description": "纳西妲 · 草绿晨露主题：草绿 + 米白 + 金的毛玻璃 UI、可编辑的纳西妲人格、55 张表情包、可轮换背景图（由 dsh-columbina-theme 派生）",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [],
+      "platform": "web"
+    }
+  },
+  "engines": {
+    "dsh": "^0.2.3-alpha.2"
+  },
+  "scripts": {
+    "test": "node test/contrast.mjs && node test/host.smoke.mjs && node test/client.smoke.mjs"
+  },
+  "files": [
+    "lib/index.js",
+    "lib/client.js",
+    "cordis.patch.yml",
+    "stickers.json",
+    "Background",
+    "meme/*.png",
+    "meme/*.webp",
+    "locale/*.json",
+    "icon.svg",
+    "test",
+    "README.md",
+    "NOTICE.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "theme",
+    "skin",
+    "persona",
+    "nahida",
+    "genshin"
+  ],
+  "license": "MIT"
+}
