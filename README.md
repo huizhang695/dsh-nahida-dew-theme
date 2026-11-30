@@ -2,6 +2,8 @@
 
 纳西妲 · 草绿晨露主题：草绿 + 米白 + 金的毛玻璃界面、侧边栏可编辑的纳西妲人格、55 张表情包与可切换背景。
 
+> **说明**：本主题的全部代码改动（人格文本、样式、客户端半 / 宿主半、测试与文档）由 **DeepSeek Harness 内的 AI 助手**完成；仓库作者负责需求、素材与验收。详见下文「制作方式」。
+
 ## 出处与致谢
 
 - **架构与代码**：派生自 [**dsh-columbina-theme**](https://github.com/Columbina-sn/dsh-columbina-theme)（MIT）。宿主半 / 客户端半、fenced 路由、`rev` 乐观并发、槽位注册等结构都沿用它；后者又基于 [**berhbro/dsh-cyrene-theme**](https://github.com/berhbro/dsh-cyrene-theme) 改造。原版权声明保留在 `LICENSE`。
@@ -14,7 +16,7 @@
 
 ## 制作方式
 
-本主题的改造由 **DeepSeek Harness 内的 AI 助手**完成：人格文本、配色与样式、客户端半 / 宿主半的修改、测试、发布准备与文档都由它编写；需求、素材取舍与验收由仓库作者（[huizhang695](https://github.com/huizhang695)）负责。架构沿用上游 `dsh-columbina-theme`（MIT）。
+本主题的**全部代码改动**——人格文本、配色与样式、客户端半 / 宿主半、测试、发布准备与文档——由 **DeepSeek Harness 内的 AI 助手**（本对话中的「纳西妲」助手）编写；仓库作者（[huizhang695](https://github.com/huizhang695)）负责提出需求、提供素材、做取舍与验收。架构沿用上游 `dsh-columbina-theme`（MIT）。
 
 ## 安装
 

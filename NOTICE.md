@@ -6,6 +6,10 @@
 
 派生方式：保留上游的架构（宿主半 / 客户端半、fenced 路由、`rev` 乐观并发、槽位注册），把主题配色、角色内容、路由前缀、状态文件名、素材与默认人格改为纳西妲版本。没有重新实现架构。
 
+## 制作方式
+
+本包的**全部代码改动**（人格文本、样式、客户端半 / 宿主半、测试与文档）由 **DeepSeek Harness 内的 AI 助手**编写；需求、素材与验收由仓库作者负责。架构沿用上游 `dsh-columbina-theme`（MIT）。
+
 ## 素材（不在 MIT 范围内）
 
 - `meme/nahida-*.png`：来自 **miHoYo / HoYoverse** 官方《原神》表情包，经 [asadahimeka/mys_stickers](https://github.com/asadahimeka/mys_stickers) 整理分发，本包只做改名与尺寸适配。版权归 miHoYo / HoYoverse。
