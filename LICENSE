@@ -24,10 +24,14 @@ SOFTWARE.
 
 ---
 
-Note: The MIT License above applies to the source code only. Character art
-and emoji images under `meme/` are © miHoYo / HoYoverse or their respective
-rights holders and are **not** licensed under the MIT License. The hero avatar
-`meme/星眸.png` is by 糯米不唐 (Douyin: `liurx665`) and remains © the original
-author; it is included with attribution for non-commercial fan use.
-Background images are not distributed with this repository; users who add
-their own background images are responsible for their rights and licenses.
+Modifications for dsh-nahida-dew-theme (2026): re-themed palette, persona and
+client styles, new tests, original backgrounds and publish metadata, based on
+dsh-columbina-theme (which is based on dsh-cyrene-theme). The MIT text above
+and the original copyright notice are preserved.
+
+Note: The MIT License above applies to the source code only. Character art and
+emoji images under `meme/` are © miHoYo / HoYoverse or their respective rights
+holders and are **not** licensed under the MIT License. `meme/hero-nahida.png`
+is a 4x upscale of one of those emoji images and is equally not MIT-licensed.
+`Background/*.webp` and `icon.svg` / `assets/icon-180.png` are original artwork
+by this project. Do not treat any of the above as MIT-licensed.
