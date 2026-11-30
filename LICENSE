@@ -1,8 +1,13 @@
 MIT License
 
-Copyright (c) 2026 berhbro
-Modifications for dsh-columbina-theme (2026): re-themed persona, palette, routes,
-UI copy and local artwork integration, based on dsh-cyrene-theme.
+Copyright (c) 2026 berhbro (dsh-cyrene-theme)
+Copyright (c) 2026 huizhang695 (dsh-nahida-dew-theme)
+
+Modifications for dsh-columbina-theme (2026): re-themed persona, palette,
+routes, UI copy and local artwork integration, based on dsh-cyrene-theme.
+Modifications for dsh-nahida-dew-theme (2026): re-themed palette, persona and
+client styles, new tests, original backgrounds and publish metadata, based on
+dsh-columbina-theme (which is based on dsh-cyrene-theme).
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -24,10 +29,10 @@ SOFTWARE.
 
 ---
 
-Modifications for dsh-nahida-dew-theme (2026): re-themed palette, persona and
-client styles, new tests, original backgrounds and publish metadata, based on
-dsh-columbina-theme (which is based on dsh-cyrene-theme). The MIT text above
-and the original copyright notice are preserved.
+License terms: this project is MIT-licensed, which permits derivation,
+modification and redistribution; the condition is that the copyright notice
+above and this permission notice stay included in all copies or substantial
+portions of the Software.
 
 Note: The MIT License above applies to the source code only. Character art and
 emoji images under `meme/` are © miHoYo / HoYoverse or their respective rights

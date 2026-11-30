@@ -94,4 +94,4 @@ node test/client.smoke.mjs   客户端半：样式表、槽位、编辑器、背
 
 ## 许可
 
-代码 MIT；素材版权见 `NOTICE.md`。与米哈游、HoYoverse、DeepSeek 均无隶属关系。
+代码以 **MIT** 发布：允许派生与再发布，条件是在所有副本或实质部分中保留上面的版权声明与许可文本。素材（表情包等）版权见 `NOTICE.md`。与米哈游、HoYoverse、DeepSeek 均无隶属关系。
