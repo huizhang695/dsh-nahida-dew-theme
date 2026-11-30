@@ -12,6 +12,10 @@
 
 完整说明见 `NOTICE.md`。
 
+## 制作方式
+
+本主题的改造由 **DeepSeek Harness 内的 AI 助手**完成：人格文本、配色与样式、客户端半 / 宿主半的修改、测试、发布准备与文档都由它编写；需求、素材取舍与验收由仓库作者（[huizhang695](https://github.com/huizhang695)）负责。架构沿用上游 `dsh-columbina-theme`（MIT）。
+
 ## 安装
 
 从 GitHub：
