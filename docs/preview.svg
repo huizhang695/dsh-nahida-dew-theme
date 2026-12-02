@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300">
+  <defs>
+    <linearGradient id="dw-bg" x1="0" y1="0" x2="640" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fbf8ec"/>
+      <stop offset="0.45" stop-color="#f3efdb"/>
+      <stop offset="1" stop-color="#d8e6c0"/>
+    </linearGradient>
+    <linearGradient id="dw-green" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#54a25e"/>
+      <stop offset="1" stop-color="#3f8f4a"/>
+    </linearGradient>
+    <linearGradient id="dw-gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e0c877"/>
+      <stop offset="1" stop-color="#c9a94e"/>
+    </linearGradient>
+    <linearGradient id="dw-side" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.72"/>
+      <stop offset="1" stop-color="#f4f9ec" stop-opacity="0.50"/>
+    </linearGradient>
+    <linearGradient id="dw-bubble" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.94"/>
+      <stop offset="1" stop-color="#f6f9ee" stop-opacity="0.88"/>
+    </linearGradient>
+    <linearGradient id="dw-composer" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.92"/>
+      <stop offset="1" stop-color="#f2f8e8" stop-opacity="0.86"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 画布 -->
+  <rect x="0" y="0" width="640" height="300" rx="16" fill="url(#dw-bg)"/>
+  <circle cx="560" cy="66" r="30" fill="#fff2cf" opacity="0.55"/>
+  <circle cx="96" cy="252" r="34" fill="#e6f1d2" opacity="0.55"/>
+  <circle cx="606" cy="236" r="26" fill="#f7ecd0" opacity="0.45"/>
+
+  <!-- 窗口 -->
+  <rect x="32" y="30" width="576" height="240" rx="16" fill="#ffffff" opacity="0.30"/>
+  <rect x="32" y="30" width="576" height="240" rx="16" fill="none" stroke="#ffffff" stroke-opacity="0.65" stroke-width="1"/>
+
+  <!-- 侧栏 -->
+  <rect x="36" y="34" width="102" height="232" rx="12" fill="url(#dw-side)"/>
+  <rect x="36" y="34" width="102" height="232" rx="12" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1"/>
+  <rect x="48" y="50" width="76" height="12" rx="6" fill="url(#dw-green)"/>
+  <rect x="48" y="78" width="82" height="9" rx="4.5" fill="#7b8a6d" opacity="0.35"/>
+  <rect x="48" y="96" width="66" height="9" rx="4.5" fill="#7b8a6d" opacity="0.30"/>
+  <rect x="48" y="114" width="74" height="9" rx="4.5" fill="#7b8a6d" opacity="0.30"/>
+  <rect x="48" y="226" width="78" height="24" rx="12" fill="url(#dw-green)"/>
+  <rect x="48" y="226" width="78" height="24" rx="12" fill="none" stroke="#ffffff" stroke-opacity="0.60" stroke-width="1"/>
+  <rect x="62" y="234" width="28" height="8" rx="4" fill="#ffffff" opacity="0.78"/>
+  <circle cx="112" cy="238" r="3.2" fill="#ffffff" opacity="0.78"/>
+
+  <!-- 对话 -->
+  <rect x="152" y="52" width="246" height="30" rx="12" fill="url(#dw-bubble)"/>
+  <rect x="164" y="62" width="180" height="5" rx="2.5" fill="#7b8a6d" opacity="0.42"/>
+  <rect x="164" y="71" width="120" height="5" rx="2.5" fill="#7b8a6d" opacity="0.30"/>
+
+  <rect x="152" y="90" width="196" height="26" rx="12" fill="url(#dw-bubble)"/>
+  <rect x="164" y="99" width="150" height="5" rx="2.5" fill="#7b8a6d" opacity="0.38"/>
+
+  <rect x="384" y="126" width="212" height="30" rx="12" fill="url(#dw-green)"/>
+  <rect x="384" y="126" width="212" height="30" rx="12" fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="396" y="136" width="150" height="5" rx="2.5" fill="#ffffff" opacity="0.82"/>
+  <rect x="396" y="145" width="90" height="5" rx="2.5" fill="#ffffff" opacity="0.62"/>
+
+  <rect x="152" y="164" width="300" height="30" rx="12" fill="url(#dw-bubble)"/>
+  <rect x="164" y="174" width="230" height="5" rx="2.5" fill="#7b8a6d" opacity="0.42"/>
+  <rect x="164" y="183" width="160" height="5" rx="2.5" fill="#7b8a6d" opacity="0.30"/>
+
+  <!-- 输入框（带草绿聚焦光晕） -->
+  <rect x="146" y="206" width="444" height="48" rx="24" fill="none" stroke="#4f9d5a" stroke-opacity="0.28" stroke-width="2"/>
+  <rect x="152" y="212" width="432" height="36" rx="18" fill="url(#dw-composer)"/>
+  <rect x="152" y="212" width="432" height="36" rx="18" fill="none" stroke="#ffffff" stroke-opacity="0.70" stroke-width="1"/>
+  <rect x="170" y="227" width="210" height="6" rx="3" fill="#8a9680" opacity="0.45"/>
+  <circle cx="570" cy="230" r="13" fill="url(#dw-green)"/>
+  <circle cx="570" cy="230" r="13" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1"/>
+  <path d="M564 230.5 L576 230.5 M570.5 224 L576.5 230.5 L570.5 237" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(0,-0.5)"/>
+
+  <!-- 点缀：金色星芒与叶片 -->
+  <path d="M586 58 l2.2 6.2 6.2 2.2 -6.2 2.2 -2.2 6.2 -2.2 -6.2 -6.2 -2.2 6.2 -2.2 z" fill="url(#dw-gold)" opacity="0.85"/>
+  <path d="M556 96 l1.6 4.5 4.5 1.6 -4.5 1.6 -1.6 4.5 -1.6 -4.5 -4.5 -1.6 4.5 -1.6 z" fill="url(#dw-gold)" opacity="0.65"/>
+  <path d="M300 44 c10 -10 26 -12 36 -8 -8 8 -22 12 -36 8 z" fill="#6dbe4e" opacity="0.55"/>
+  <path d="M590 252 c8 -8 20 -10 28 -7 -6 6 -17 9 -28 7 z" fill="#6dbe4e" opacity="0.50"/>
+</svg>

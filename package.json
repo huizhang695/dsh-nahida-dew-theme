@@ -35,6 +35,7 @@
     "meme/*.png",
     "meme/*.webp",
     "locale/*.json",
+    "docs",
     "icon.svg",
     "test",
     "README.md",
