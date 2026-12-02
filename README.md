@@ -4,13 +4,11 @@
 
 ## 预览
 
-![主题预览：主界面（草绿晨露毛玻璃 UI）](https://raw.githubusercontent.com/huizhang695/dsh-nahida-dew-theme/main/docs/screenshots/theme-preview-1.png)
+![真机截图：新会话欢迎页（背景为生日庆生图）](https://raw.githubusercontent.com/huizhang695/dsh-nahida-dew-theme/main/docs/screenshots/shot-new-session.png)
 
-![主题预览：人格设定](https://raw.githubusercontent.com/huizhang695/dsh-nahida-dew-theme/main/docs/screenshots/theme-preview-2.png)
+![真机截图：表情包管理器](https://raw.githubusercontent.com/huizhang695/dsh-nahida-dew-theme/main/docs/screenshots/shot-stickers.png)
 
-![主题预览：表情包管理](https://raw.githubusercontent.com/huizhang695/dsh-nahida-dew-theme/main/docs/screenshots/theme-preview-3.png)
-
-*（示意图：按主题实际配色绘制的界面示意，非运行截图；生成脚本见 `docs/make-screenshots.py`。）*
+> 截图来自真实运行界面（已隐去个人工作区名称）；欢迎页背景图来自米游社（miyoushe.com）社区图片，2024-03-01 上传，版权归原画作者 / miHoYo，详见 `NOTICE.md`。
 
 ## 出处与致谢
 

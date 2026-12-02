@@ -1,1 +1,1 @@
-![Nahida dew theme preview](preview.svg)
+![Nahida dew theme screenshot: new session welcome page](preview.png)
