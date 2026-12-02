@@ -1,6 +1,15 @@
 # 背景图目录
 
-这个目录里放的是**本项目自己用 PIL 绘制的原创渐变景观**（晨雾树冠 / 叶影光斑 / 金色黄昏），不含任何第三方图片。想重新生成或调参，运行同目录的 `generate.py`（需要 Pillow），会覆盖同名的三张图。
+这个目录里放的是**本项目自己用 PIL 绘制的原创景观**，不含任何第三方图片：
+
+- `01-dawn-canopy.webp` 晨雾树冠
+- `02-leaf-dapple.webp` 叶影光斑
+- `03-golden-dusk.webp` 金色黄昏
+- `04-moonlit-glow.webp` 月夜萤火
+- `05-misty-bloom.webp` 雾中花海
+- `06-rain-mist.webp` 雨林晨雾
+
+想重新生成或调参：运行同目录的 `generate.py`（生成 01–03）或 `generate-extra.py`（生成 04–06），需要 Pillow，会覆盖同名文件。
 
 ## 怎么换
 
