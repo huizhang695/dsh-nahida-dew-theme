@@ -1,6 +1,6 @@
 # 背景图目录
 
-这个目录里放的是**本项目自己用 PIL 绘制的原创景观**，不含任何第三方图片：
+本项目自己用 PIL 绘制的原创景观（不含任何第三方图片）：
 
 - `01-dawn-canopy.webp` 晨雾树冠
 - `02-leaf-dapple.webp` 叶影光斑
@@ -9,7 +9,11 @@
 - `05-misty-bloom.webp` 雾中花海
 - `06-rain-mist.webp` 雨林晨雾
 
-想重新生成或调参：运行同目录的 `generate.py`（生成 01–03）或 `generate-extra.py`（生成 04–06），需要 Pillow，会覆盖同名文件。
+另有一张第三方素材，**不在 MIT 范围内**：
+
+- `04-nahida-birthday.webp` 纳西妲生日庆生图（居中裁切、压缩）。来源：米游社（miyoushe.com）社区图片，2024-03-01 上传，原图地址 `https://upload-bbs.miyoushe.com/upload/2024/03/01/292762008/77e7ba8137b54a086d3ae14122d78fb1_5766235570565481539.jpg`。版权归原画作者 / miHoYo / HoYoverse，仅用于非商业同人界面展示。
+
+想重新生成原创景观：运行同目录的 `generate.py`（生成 01–03）或 `generate-extra.py`（生成 04–06），需要 Pillow，会覆盖同名文件。
 
 ## 怎么换
 

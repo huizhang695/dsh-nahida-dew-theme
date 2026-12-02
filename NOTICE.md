@@ -14,7 +14,8 @@
 
 - `meme/nahida-*.png`：来自 **miHoYo / HoYoverse** 官方《原神》表情包，经 [asadahimeka/mys_stickers](https://github.com/asadahimeka/mys_stickers) 整理分发，本包只做改名与尺寸适配。版权归 miHoYo / HoYoverse。
 - `meme/hero-nahida.png`：上一条中「开心」的 4 倍放大版，用作欢迎页形象。
-- `Background/*.webp`：由本项目用 PIL 生成的原创渐变景观，不含任何第三方图片；生成脚本 `Background/generate.py` 一并提供。
+- `Background/01-*`～`06-*.webp`：由本项目用 PIL 生成的原创景观，不含第三方图片；生成脚本 `Background/generate.py`、`generate-extra.py` 一并提供。
+- `Background/04-nahida-birthday.webp`：纳西妲生日庆生图，来自 **米游社（miyoushe.com）** 社区图片（2024-03-01 上传，用户 292762008；原图地址 `https://upload-bbs.miyoushe.com/upload/2024/03/01/292762008/77e7ba8137b54a086d3ae14122d78fb1_5766235570565481539.jpg`）。版权归原画作者 / miHoYo / HoYoverse；本包仅做居中裁切与压缩，用于非商业同人界面展示，不随 MIT 许可授权。
 - `icon.svg`、`assets/icon-180.png`：本项目绘制的原创图标。
 - 默认人格文本为本项目重写，不含官方文本。
 

@@ -38,5 +38,7 @@ Note: The MIT License above applies to the source code only. Character art and
 emoji images under `meme/` are © miHoYo / HoYoverse or their respective rights
 holders and are **not** licensed under the MIT License. `meme/hero-nahida.png`
 is a 4x upscale of one of those emoji images and is equally not MIT-licensed.
-`Background/*.webp` and `icon.svg` / `assets/icon-180.png` are original artwork
-by this project. Do not treat any of the above as MIT-licensed.
+`Background/` holds original PIL artwork (01-06) plus one third-party fan image,
+`04-nahida-birthday.webp`, from the miyoushe community (© its author / miHoYo),
+which is not MIT-licensed either. `icon.svg` / `assets/icon-180.png` are
+original. Do not treat any of the above as MIT-licensed.
