@@ -10,6 +10,8 @@
 
 ![主题预览：表情包管理](https://raw.githubusercontent.com/huizhang695/dsh-nahida-dew-theme/main/docs/screenshots/theme-preview-3.png)
 
+*（示意图：按主题实际配色绘制的界面示意，非运行截图；生成脚本见 `docs/make-screenshots.py`。）*
+
 ## 出处与致谢
 
 - **架构与代码**：派生自 [**dsh-columbina-theme**](https://github.com/Columbina-sn/dsh-columbina-theme)（MIT）。宿主半 / 客户端半、fenced 路由、`rev` 乐观并发、槽位注册等结构都沿用它；后者又基于 [**berhbro/dsh-cyrene-theme**](https://github.com/berhbro/dsh-cyrene-theme) 改造。原版权声明保留在 `LICENSE`。
