@@ -16,6 +16,7 @@
 - `meme/hero-nahida.png`：上一条中「开心」的 4 倍放大版，用作欢迎页形象。
 - `Background/01-*`～`06-*.webp`：由本项目用 PIL 生成的原创景观，不含第三方图片；生成脚本 `Background/generate.py`、`generate-extra.py` 一并提供。
 - `Background/04-nahida-birthday.webp`：纳西妲生日庆生图，来自 **米游社（miyoushe.com）** 社区图片（2024-03-01 上传，用户 292762008；原图地址 `https://upload-bbs.miyoushe.com/upload/2024/03/01/292762008/77e7ba8137b54a086d3ae14122d78fb1_5766235570565481539.jpg`）。版权归原画作者 / miHoYo / HoYoverse；本包仅做居中裁切与压缩，用于非商业同人界面展示，不随 MIT 许可授权。
+- `Background/09-nahida-lotus.jpeg`（月下蝶光，深色壁纸）：来自 **HoYoLAB 帖子** <https://www.hoyolab.com/article/20586872> 的原图（<https://upload-os-bbs.hoyolab.com/upload/2023/08/03/141960285/ebbd3446430fd3c3bf1b1e2b5031ed01_5014653914657200574.jpeg>），未核实公开再分发许可。版权归原画作者 / miHoYo / HoYoverse；本包仅作深色壁纸使用，用于非商业同人界面展示，不随 MIT 许可授权；如权利人要求可移除。
 - `icon.svg`、`assets/icon-180.png`：本项目绘制的原创图标。
 - 默认人格文本为本项目重写，不含官方文本。
 

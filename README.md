@@ -8,13 +8,19 @@
 
 ![真机截图：表情包管理器](https://raw.githubusercontent.com/huizhang695/dsh-nahida-dew-theme/main/docs/screenshots/shot-stickers.png)
 
+![真机截图：深色欢迎页（月下蝶光）](https://raw.githubusercontent.com/huizhang695/dsh-nahida-dew-theme/main/docs/screenshots/shot-moonlight-dark-hero.png)
+
+![真机截图：深色对话（月下蝶光壁纸）](https://raw.githubusercontent.com/huizhang695/dsh-nahida-dew-theme/main/docs/screenshots/shot-moonlight-dark-chat.png)
+
+![真机截图：浅色欢迎页](https://raw.githubusercontent.com/huizhang695/dsh-nahida-dew-theme/main/docs/screenshots/shot-moonlight-light-hero.png)
+
 > 截图来自真实运行界面（已隐去个人工作区名称）；欢迎页背景图来自米游社（miyoushe.com）社区图片，2024-03-01 上传，版权归原画作者 / miHoYo，详见 `NOTICE.md`。
 
 ## 出处与致谢
 
 - **架构与代码**：派生自 [**dsh-columbina-theme**](https://github.com/Columbina-sn/dsh-columbina-theme)（MIT）。宿主半 / 客户端半、fenced 路由、`rev` 乐观并发、槽位注册等结构都沿用它；后者又基于 [**berhbro/dsh-cyrene-theme**](https://github.com/berhbro/dsh-cyrene-theme) 改造。原版权声明保留在 `LICENSE`。
 - **表情包素材**：`meme/` 来自 **miHoYo / HoYoverse** 官方《原神》表情包，经 [asadahimeka/mys_stickers](https://github.com/asadahimeka/mys_stickers) 整理分发，本包只做改名与尺寸适配；版权归米哈游 / HoYoverse，仅用于非商业同人界面美化。
-- **背景图**：`Background/` 里三张由本项目用 PIL 生成（原创），`Background/generate.py` 可复现。
+- **背景图**：`Background/` 里六张由本项目用 PIL 生成（原创，`Background/generate.py` / `generate-extra.py` 可复现）；`04-nahida-birthday.webp`（米游社）与 `09-nahida-lotus.jpeg`（HoYoLAB，月下蝶光）为第三方素材，仅作同人界面使用，详见 `NOTICE.md`。
 - **图标**：`icon.svg` / `assets/icon-180.png` 为本项目绘制（原创）。
 - **人格文本**：本项目改写，不含官方文本。
 
@@ -32,21 +38,22 @@
 dsh plugin add "github:huizhang695/dsh-nahida-dew-theme#main"
 ```
 
-从 npm：
-
-```
-dsh plugin add dsh-nahida-dew-theme
-```
-
 或指定 profile：
 
 ```
-dsh plugin --profile desktop add dsh-nahida-dew-theme
+dsh plugin --profile desktop add "github:huizhang695/dsh-nahida-dew-theme#main"
 ```
 
 本地开发时也可以直接装目录：`plugin_manager install_bundle`，target 指向本包目录。
 
-要求 DSH `^0.2.3-alpha.2`（见 `package.json` 的 `engines.dsh`）。
+要求 DSH `^0.2.3-alpha.2` 或 `^0.3.0-rc.1`（见 `package.json` 的 `engines.dsh`）。
+
+## 0.3.0 更新
+
+- 新增深色外观与「月下蝶光」壁纸（`Background/09-nahida-lotus.jpeg`）；欢迎页插画在深色下单独构图。
+- 新增开场动画（约 6 秒，可选每次启动 / 每天首次 / 关闭，可重播；系统减少动态效果时不自动播放）。
+- 首屏着色（宿主半经 `webserver` 的 `tapIndex` 在 index 的 `<head>` 内联画布底色）与 `dsh.client.immediately` 预取，去掉样式表到达前的白闪。
+- 客户端半重构：浅 / 深两套外观、欢迎页主题化、对话区层级、壁纸对焦与窄屏布局。
 
 ## 它做什么
 
@@ -56,6 +63,8 @@ dsh plugin --profile desktop add dsh-nahida-dew-theme
 - 把新会话欢迎页的形象与欢迎语换成纳西妲。
 - 55 张表情包（纳西妲 6 张 + 其他角色 49 张），管理器里可筛选、改名、隐藏、自己上传。
 - 背景图放在插件目录 `Background/` 里，设置页缩略图条可切换；自动轮换只在页面内进行，不改写设定。
+- 浅色 / 深色两套外观；深色模式默认壁纸为 09-nahida-lotus.jpeg（月下蝶光）。
+- 开场动画与首屏着色：启动不闪白，开场可跳过。
 
 ## 自定义背景
 

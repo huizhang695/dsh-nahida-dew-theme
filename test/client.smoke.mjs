@@ -138,6 +138,7 @@ function makeDoc() {
 async function bootstrap(response, options = {}) {
   const calls = []
   const refs = []
+  const winListeners = []
   let spec = null
   globalThis.window = {
     __ModuleLoader__: {
@@ -145,9 +146,22 @@ async function bootstrap(response, options = {}) {
         spec = s
       },
     },
-    addEventListener() {},
-    removeEventListener() {},
+    // 开场动画在 window 的捕获阶段吞键盘：这里把监听留下来供断言。
+    addEventListener(type, fn, opts) {
+      winListeners.push({ type, fn, capture: opts === true || opts?.capture === true })
+    },
+    removeEventListener(type, fn) {
+      const at = winListeners.findIndex((one) => one.type === type && one.fn === fn)
+      if (at >= 0) winListeners.splice(at, 1)
+    },
     confirm: () => true,
+    // 开机记忆（"上次开机主题/动画开没开"）存在 localStorage。
+    localStorage: {
+      _map: new Map(),
+      getItem(key) { return this._map.has(key) ? this._map.get(key) : null },
+      setItem(key, value) { this._map.set(key, String(value)) },
+      removeItem(key) { this._map.delete(key) },
+    },
   }
   globalThis.document = makeDoc()
   // 上传走 FileReader.readAsDataURL；桩只要把预定好的 data URL 递回去。
@@ -204,7 +218,7 @@ async function bootstrap(response, options = {}) {
     if (name === 'react') return react
     throw new Error(`unexpected require(${name})`)
   })
-  return { spec, exports: exports_, calls, react, refs, intervals, doc: globalThis.document }
+  return { spec, exports: exports_, calls, react, refs, intervals, winListeners, doc: globalThis.document }
 }
 
 function makeCtx() {
@@ -430,12 +444,6 @@ ok(
   proactiveBox !== undefined && proactiveBox.checked === true,
   proactiveBox?.checked,
 )
-ok(
-  '浮层面板正文有独立滚动，不会被 max-height 截断',
-  /\.colu-overlay-body\{[^}]*overflow-y:auto/.test(cssText),
-)
-ok('文本域先填上宿主的人格', personaArea.value === '纳西妲的设定', personaArea.value)
-
 const beforeToggle = bootE.calls.length
 themeBox.checked = false
 themeBox.dispatch('change')

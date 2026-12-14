@@ -1,7 +1,7 @@
 {
   "name": "dsh-nahida-dew-theme",
-  "version": "0.1.0",
-  "description": "纳西妲 · 草绿晨露主题：草绿 + 米白 + 金的毛玻璃 UI、可编辑的纳西妲人格、55 张表情包、可轮换背景图（由 dsh-columbina-theme 派生）",
+  "version": "0.3.0",
+  "description": "纳西妲 · 草绿晨露主题：草绿 + 米白 + 金的毛玻璃 UI、可编辑的纳西妲人格、55 张表情包、可切换背景图（含 04 纳西妲生日庆生图与深色月下蝶光壁纸）、开场动画与首屏着色（由 dsh-columbina-theme 派生）",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -17,11 +17,12 @@
     },
     "client": {
       "inject": [],
+      "immediately": true,
       "platform": "web"
     }
   },
   "engines": {
-    "dsh": "^0.2.3-alpha.2"
+    "dsh": "^0.2.3-alpha.2 || ^0.3.0-rc.1"
   },
   "scripts": {
     "test": "node test/contrast.mjs && node test/host.smoke.mjs && node test/client.smoke.mjs"
@@ -36,6 +37,7 @@
     "meme/*.webp",
     "locale/*.json",
     "docs",
+    "assets",
     "icon.svg",
     "test",
     "README.md",
@@ -52,6 +54,11 @@
     "nahida",
     "genshin"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/huizhang695/dsh-nahida-dew-theme.git"
+  },
+  "homepage": "https://github.com/huizhang695/dsh-nahida-dew-theme#readme",
   "author": "huizhang695",
   "license": "MIT"
 }
